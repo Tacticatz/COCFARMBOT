@@ -139,7 +139,7 @@ def settle(game: Game, steps: int | None = None) -> Screen:
     from farmbot.tasks import village
 
     seen = []
-    for _ in range(steps or SETTLE_STEPS):
+    for _ in range(SETTLE_STEPS if steps is None else steps):
         screen = identify(game)
         if screen in VILLAGES:
             if seen:

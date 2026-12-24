@@ -168,6 +168,7 @@ class WarsMixin:
             log.warning("%s: no saved recipe \"%s\" in the game: fought with the army there is", who, name)
             return
         self._recipe_done = name  # (farming's recipe differs: made again at the next visit home)
+        self._army_done = None  # (and if farming uses attack.army, rebuild it on the next visit home)
 
     def war_donations(self) -> None:
         """"Fill your clan's war bases": on preparation day, every base gets

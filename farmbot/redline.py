@@ -55,11 +55,13 @@ def red_mask(screen: np.ndarray, cfg: RedLineConfig, rims: bool = False, hsv: np
     :func:`thin_line_mask`)."""
     hsv = cv2.cvtColor(screen, cv2.COLOR_BGR2HSV) if hsv is None else hsv
     mask = thin_line_mask(hsv, cfg, rims) if cfg.line_hue else np.zeros(screen.shape[:2], np.uint8)
-    if cv2.countNonZero(mask) < cfg.min_points:
-        # No faint line: look for the bright red one older versions flash.
+    field_mask = _on_field(mask, screen.shape, cfg)
+    if cv2.countNonZero(field_mask) < cfg.min_points:
+        # No faint line on the battlefield: look for the bright red one older versions flash.
         for lo, hi in cfg.hue_ranges:
             mask |= cv2.inRange(hsv, (lo, cfg.min_saturation, cfg.min_value), (hi, 255, 255))
-    return _on_field(mask, screen.shape, cfg)
+        return _on_field(mask, screen.shape, cfg)
+    return field_mask
 
 
 def _on_field(mask: np.ndarray, shape: tuple, cfg: RedLineConfig) -> np.ndarray:
@@ -167,7 +169,8 @@ def _outermost(angles: np.ndarray, radii: np.ndarray, bins: int, band: tuple[flo
         result[side] = []
         for b in range(bins):
             lo = start + b * width
-            in_bin = np.nonzero(usable & (angles >= lo) & (angles < lo + width))[0]
+            hi = lo + width
+            in_bin = np.nonzero(usable & (angles >= lo) & ((angles <= hi) if hi >= 180 else (angles < hi)))[0]
             if len(in_bin):
                 result[side].append(int(in_bin[np.argmax(radii[in_bin])]))
     return result
@@ -180,14 +183,15 @@ def detect(screen: np.ndarray, cfg: RedLineConfig) -> RedLine | None:
     that shows the most sides wins (the earlier one, when as many)."""
     hsv = cv2.cvtColor(screen, cv2.COLOR_BGR2HSV)
     best = _detect(screen, cfg, red_mask(screen, cfg, hsv=hsv))
-    if _sides(best, cfg) == len(SIDE_ANGLES) or not cfg.line_hue:
-        return best
-    second = _detect(screen, cfg, red_mask(screen, cfg, rims=True, hsv=hsv))
-    if _sides(second, cfg) > _sides(best, cfg):
-        best = RedLine(second.center, second.sides, rims=True)
-        log.debug("Red line: found along the rims of ground of its colour")
     if _sides(best, cfg) == len(SIDE_ANGLES):
         return best
+    if cfg.line_hue:
+        second = _detect(screen, cfg, red_mask(screen, cfg, rims=True, hsv=hsv))
+        if _sides(second, cfg) > _sides(best, cfg):
+            best = RedLine(second.center, second.sides, rims=True)
+            log.debug("Red line: found along the rims of ground of its colour")
+        if _sides(best, cfg) == len(SIDE_ANGLES):
+            return best
     third = _detect(screen, cfg, tint_mask(screen, cfg))
     if _sides(third, cfg) > _sides(best, cfg):
         log.debug("Red line: found as a tint over blue ground")

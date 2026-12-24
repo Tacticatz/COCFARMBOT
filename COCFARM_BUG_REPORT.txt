@@ -1,0 +1,540 @@
+COCFARM (BilinP/COCFARM) — Detailed Bug & Settings Conflict Report
+Generated: 2026-12-24
+Repository commit: 6fd193a (main; latest release tag: v1.15.0)
+Static syntax check (python3 -m py_compile): PASSED
+
+Note: Every issue below was verified directly against the source code in this
+repository. Items are grouped by area and ordered roughly by real-world impact.
+
+================================================================================
+1. MAIN VILLAGE — REAL LOGIC BUGS
+================================================================================
+
+1.1 War/Ranked recipe does not reset `attack.army` for subsequent farming rounds
+  Files:
+    - farmbot/botparts/wars.py (lines 151-170)
+    - farmbot/bot.py (lines 1304-1317)
+  What happens:
+    When a war or ranked battle uses a strategy/setup with its own `attack.recipe`,
+    `_fight_army()` switches the in-game army to that recipe and updates
+    `self._recipe_done = name`. However, it never clears `self._army_done`.
+    On the next farming round in the main village, `_army()` checks `key == self._army_done`,
+    sees that the key is unchanged, and assumes the farming army is still active.
+    In addition, `_army_to_make()` only inspects `cfg.attack.recipe` and ignores
+    `cfg.attack.army`.
+  Impact:
+    If the user farms with `attack.army` (the shared army builder) and fights war or
+    ranked attacks with a recipe, the bot silently keeps farming with the war/ranked
+    army indefinitely after that battle.
+  Suggested fix:
+    Reset `self._army_done = None` inside `_fight_army()` whenever a war/ranked recipe
+    is applied (and reset `self._recipe_done = None` when `attack.army` is built),
+    and handle `cfg.attack.army` in `_army_to_make()` / `_fight_army()` if needed.
+
+1.2 Removing home obstacles uses `walls.keep_elixir` even when walls are disabled
+  Files:
+    - farmbot/bot.py (lines 1550-1556)
+  What happens:
+    `_remove_home_obstacles()` computes resource floors as:
+      keep = storage.keep("home", {"gold": cfg.search.min_own_gold_share,
+                                   "elixir": cfg.walls.keep_elixir})
+    The default value of `walls.keep_elixir` is `0.7` (70% of elixir storage).
+    It applies this reserve even when `cfg.walls.enabled` is `False`.
+  Impact:
+    With walls turned off, trees, bushes, trunks, mushrooms, and gem boxes (all of
+    which cost elixir) are silently skipped whenever elixir is below 70% of storage.
+  Suggested fix:
+    Only use `cfg.walls.keep_elixir` when `cfg.walls.enabled` is `True`; otherwise
+    use a small floor (or `0.0`).
+
+1.3 Wrong boolean passed as `at_stars` to `end_reason()` in `finish_battle()`
+  Files:
+    - farmbot/tasks/attack.py (lines 1997-2002)
+  What happens:
+    `at_end = at_end_damage >= LEAGUE_READS or at_stars >= LEAGUE_READS`
+    Then `end_reason(...)` is called with `at_stars=at_end` instead of
+    `at_stars=at_stars >= LEAGUE_READS`.
+  Impact:
+    Currently masked only because `end_reason()` checks `at_end_damage` before
+    `at_stars`. Any future reordering of checks in `end_reason()` will misreport
+    damage-based endings as star-based endings.
+  Suggested fix:
+    Pass `at_stars=at_stars >= LEAGUE_READS`.
+
+1.4 Hero abilities may never fire when the troop bar scrolls across 3+ pages
+  Files:
+    - farmbot/tasks/attack.py (lines 2963, 2976-2984)
+  What happens:
+    When `scrolls` is `True`, `placed` only keeps heroes from the current page
+    (`placed = here if scrolls else placed + here`). After the loop finishes at the
+    end of the bar, the code tries to scroll back only once
+    (`if len(placed) < placed_total and scroll_bar(game, cfg, forward=False)`).
+  Impact:
+    On a big army spanning 3 or more troop-bar screenfuls, heroes deployed on page 0
+    are never scrolled back into view and their abilities are never activated.
+  Suggested fix:
+    Scroll back page-by-page (bounded by `BAR_PAGES`) until `len(placed) >= placed_total`
+    or the start of the bar is reached, keeping the page with the most placed heroes.
+
+1.5 Retry call to `place_singles()` omits `quick=league`
+  Files:
+    - farmbot/tasks/attack.py (lines 2955-2956)
+  What happens:
+    The first call at line 2942 passes `quick=league`, but the retry call for
+    refused hero/siege cards at line 2956 omits `quick=league` and reuses `own`
+    without filtering it to the remaining cards.
+  Impact:
+    In league bonus farming, refused hero retries run slowly instead of using the
+    quick burst pacing.
+  Suggested fix:
+    Pass `quick=league` on line 2956 (and filter `own` to remaining cards if desired).
+
+1.6 Minor dead/duplicate code in `bot.py`
+  Files:
+    - farmbot/bot.py (lines 368 and 373): `self._look_at: float | None = None` is
+      initialized twice in `__init__()`.
+    - farmbot/bot.py (line 1233): `s = self.config.search` is assigned and never used.
+
+
+================================================================================
+2. MAIN VILLAGE — OVERRIDING / CONFLICTING SETTINGS
+================================================================================
+
+2.1 `quake_aim = "path"` (default) and `hero_walk` silently override placement settings
+  Files:
+    - farmbot/tasks/attack.py (lines 2630-2641)
+  What happens:
+    When `spells = "auto"` (default) and `quake_aim = "path"` (default) with enough
+    Earthquake Spells on the bar, or when `hero_walk` is `"queen"` / `"champion"`,
+    `quake_front()` collapses `sides` to a single side.
+  Impact:
+    User choices such as `placement = "loot"`, `placement = "layout"`,
+    `pair_sides = true`, and `few_sides = true` are silently overridden to a
+    one-side push without warning in the GUI.
+  Suggested fix:
+    Explain these interactions clearly in the GUI (or log which setting overrode the
+    chosen placement) and consider warning when conflicting options are both enabled.
+
+2.2 `league_bonus = true` does not override `pair_sides` or `hero_side`
+  Files:
+    - farmbot/tasks/attack.py (lines 197-209, 2622-2624, 2940-2941)
+  What happens:
+    `league_settings()` overrides `placement="spread"`, `waves=1`, `troop_speed=9`,
+    `wave_speed=9`, `hero_walk="off"`, `funnel="off"`, `quake_aim="spots"`,
+    `spell_placement="spread"`, `hero_ability_delay=0.0`, `ability_health=0.0`,
+    `end_at_loot_share=0.0`, `end_at_damage=0.0`, and `end_at_stars=0`.
+    However, it does NOT override `pair_sides` or `hero_side`.
+  Impact:
+    If `pair_sides = true`, league bonus farming attacks from only 2 opposite sides
+    instead of all around the base. If `hero_side = "troops"`, all heroes pile onto
+    one side instead of spreading around the base.
+  Suggested fix:
+    Set `pair_sides=False` and `hero_side="round"` inside `league_settings()`.
+
+2.3 `upgrade.wake_up` / `upgrade.pause_when_idle` override storage-full thresholds
+  Files:
+    - farmbot/bot.py (lines 1921-1922)
+  What happens:
+    When either `upgrade.wake_up` or `upgrade.pause_when_idle` is enabled, `full` is
+    hard-set to `{"gold", "elixir", "dark"}`, bypassing both the "full storage" check
+    and `upgrade.start_gold` / `start_elixir` / `start_dark`.
+  Impact:
+    Upgrades start as soon as current loot can pay for them, which may surprise users
+    who also configured `start_*` thresholds or expected upgrades to wait until full.
+    (Note: the config comment mentions "Each round tries the upgrades with the loot
+    held", so this is partly intentional, but it silently overrides `start_*`.)
+  Suggested fix:
+    Document clearly in the GUI (or respect `start_*` amounts if explicitly set).
+
+2.4 `upgrade.builders = 0` behaves inconsistently before vs. after village export
+  Files:
+    - farmbot/tasks/upgrade.py (lines 249-255, 431-437)
+  What happens:
+    - Before the village export is known (`total == 0`), `_spare()` leaves 1 builder
+      free ONLY when walls are enabled/running after upgrades. With `walls.enabled = false`,
+      all free builders are used.
+    - After the village export is known (`total > 0`), `builder_limit(total, 0)` returns
+      `max(total - 1, 1)`, ALWAYS leaving 1 builder free even when `walls.enabled = false`.
+    - Conversely, if the user explicitly sets `upgrade.builders = total` (e.g. 6 of 6),
+      `_within()` does NOT reserve a builder for walls even when `walls.enabled = true`.
+  Impact:
+    Users see different builder utilization before and after the daily village export
+    runs, or walls starve when `upgrade.builders` is set to `total`.
+  Suggested fix:
+    Align default `0` behavior with `walls.enabled` (or clarify clearly in the UI).
+
+2.5 `load_config()` silently rewrites certain settings on load
+  Files:
+    - farmbot/config.py (lines 1439-1446, 1469-1473)
+  What happens:
+    - `_two_spell_choices()` silently changes `attack.spells = "earthquake"` or `"all"`
+      to `"auto"`.
+    - `_closer_offsets()` silently changes `redline.offset_px = 12` to `6` and
+      `zone.offset_px = 30` to `14`.
+  Impact:
+    Anyone deliberately setting those exact values (including users copying from
+    `farmbot.example.toml`, which still lists `offset_px = 30` / `12` and documents
+    `"earthquake"` / `"all"`) gets silently rewritten values without any log message.
+  Suggested fix:
+    Update `farmbot.example.toml` to match current defaults and log when a migration
+    rewrites a setting.
+
+2.6 `attack.waves` and `attack.rage_ahead` are silently disabled on scrolling bars
+  Files:
+    - farmbot/tasks/attack.py (lines 2727, 2877)
+  What happens:
+    When `scrolls` is `True`:
+    - `waves = 1 if scrolls else acfg.waves` silently forces 1 wave with no log message.
+    - `rage_ahead` only triggers when `(focus or quakes_first) and not scrolls`.
+  Impact:
+    Users with large armies get 1-wave attacks and normal Rage placement without any
+    indication of why their settings were ignored.
+  Suggested fix:
+    Emit an informative `log.info(...)` message when either setting is bypassed due to
+    a scrolling troop bar.
+
+2.7 Built-in strategies do not reset all conflicting `[attack]` fields
+  Files:
+    - farmbot/strategies.py (lines 51-59)
+  What happens:
+    `_FARM_BARCH` and `_WAR_SIDE` only set a subset of `[attack]` settings. They do
+    NOT reset `pair_sides`, `rage_ahead`, `hero_side`, `push_lead`, `warden_mode`,
+    or `league_bonus`.
+  Impact:
+    Previously enabled options carry over and alter the built-in strategy's behavior
+    (for example, leaving `league_bonus = true` or `pair_sides = true` active while
+    trying to use a farming strategy).
+  Suggested fix:
+    Explicitly specify those fields in `_FARM_BARCH` and `_WAR_SIDE` so applying a
+    strategy produces predictable behavior.
+
+2.8 `upgrade.plans` overrides `upgrade.only` and `upgrade.research_only`
+  Files:
+    - farmbot/bot.py (lines 2073-2089)
+  What happens:
+    When a Town Hall plan exists for the current Town Hall level in `upgrade.plans`,
+    it replaces `upgrade.only` and `upgrade.research_only` (intentional, logged once
+    when changed).
+  Impact:
+    Easy to miss when editing the main pickers while a TH plan is active.
+
+
+================================================================================
+3. MAIN VILLAGE — GUI & EXAMPLE CONFIG INCONSISTENCIES
+================================================================================
+
+3.1 `attack.funnel` and `attack.push_lead` are still shown when `quake_aim = "spots"`
+  Files:
+    - farmbot/gui.py (lines 8046-8049)
+  What happens:
+    `self.shown_when("attack.quake_aim", "attack.quakes_per_spot", "attack.funnel",
+                     "attack.push_lead", when=("path", "spots"))`
+    keeps `attack.funnel` and `attack.push_lead` visible for `"spots"` ("Middle"),
+    even though `attack.py` (lines 921, 2644-2647) only uses them when
+    `quake_aim == "path"`.
+  Suggested fix:
+    Split `shown_when` so `quakes_per_spot` shows for `("path", "spots")`, while
+    `funnel` and `push_lead` show only for `("path",)`.
+
+3.2 Misleading label for `attack.push_lead = "quakes"` in the GUI
+  Files:
+    - farmbot/gui.py (lines 8042-8044)
+    - farmbot/tasks/attack.py (lines 2718, 2823-2829)
+  What happens:
+    The GUI labels `push_lead = "quakes"` as `"Troops"` and says "Which goes first
+    behind the Earthquakes: the troops or the heroes."
+    In reality, when `quakes_first` is `True`, `lead` is also `True`, so the actual
+    order for `"quakes"` is: Earthquakes -> Heroes & Siege -> Troops.
+    For `"heroes"`, the order is: Heroes & Siege -> Earthquakes -> Troops.
+  Suggested fix:
+    Update the GUI wording/label to accurately explain that `"quakes"` means
+    Earthquakes first (followed by heroes/siege, then troops).
+
+3.3 Stale example and starter profile files
+  Files:
+    - farmbot.example.toml (lines 70, 116, 134): still defaults `spells = "bat"` with
+      comment mentioning `"earthquake"`/`"all"`, and still has old `offset_px = 30` /
+      `12` values.
+    - farmbot/profiles/bluestacks-860x672.toml (lines 5-9): still contains removed
+      keys (`set_display`, `display_width`, `display_height`, `display_dpi`) that are
+      silently skipped by `REMOVED_SETTINGS`.
+
+
+================================================================================
+4. ACCOUNT SWITCHING & STATE LEAKS
+================================================================================
+
+4.1 `game.empty_filters` leaks across account switches
+  Files:
+    - farmbot/tasks/build_list.py (lines 280, 322-326, 342-357)
+  What happens:
+    `set_filter()` caches empty/grey filters on `game.empty_filters` for 1 hour
+    (`EMPTY_FOR = 3600.0`), keyed only by `((lst.builder_base, tab_name), resource,
+    kind)` with no account identifier. `forget_filters()` never clears it.
+  Impact:
+    Since `Bot` reuses the same `self.game` object across account switches, if
+    Account A has no upgrades in a filter, Account B silently skips that filter for
+    up to 1 hour.
+  Suggested fix:
+    Clear `game.empty_filters` in `Bot._became()` (or key it by account).
+
+4.2 `game.equipment_next` and `game.equipment_passed` leak across account switches
+  Files:
+    - farmbot/tasks/equipment.py (lines 42-43, 70, 133, 137-138, 155, 164, 195, 215)
+  What happens:
+    Both caches are stored directly on `game` with no account key and are not reset
+    on account switch (`NOTHING_FOR = 1800.0`, `PASS_OVER_FOR = 3600.0`).
+  Impact:
+    If Account A has no Blacksmith or nothing affordable, Account B skips the Hero
+    Equipment tab for up to 30 minutes and skips specific pieces for up to 1 hour.
+  Suggested fix:
+    Clear `game.equipment_next` and `game.equipment_passed` in `Bot._became()`.
+
+4.3 Unread cards collide on `card.key == ""` in `switch_account._pick()`
+  Files:
+    - farmbot/tasks/switch_account.py (lines 71-73, 276-284)
+  What happens:
+    When a card's top line (Supercell ID name) cannot be read, `Card.key` returns `""`.
+    Once `""` is added to `seen`, every subsequent unread card matches `card.key in seen`
+    and is silently dropped from `seen_cards` / `read_list()` and never considered.
+  Suggested fix:
+    Only deduplicate by `card.key` when `bool(card.key)` is `True` (or fall back to
+    a tuple of the remaining lines/position).
+
+4.4 Case-sensitivity mismatch in `instances.claim_account()`
+  Files:
+    - farmbot/instances.py (line 511 vs. lines 497-499)
+  What happens:
+    `account_taken()` compares profile names case-insensitively
+    (`playing.lower() == wanted`), while `claim_account()` compares case-sensitively
+    (`playing == name`).
+  Impact:
+    Two farm instances claiming `"Main"` and `"main"` can both succeed and play the
+    same account concurrently, logging each other out.
+  Suggested fix:
+    Compare using `.lower()` in `claim_account()` as well.
+
+4.5 `Profiles.rename()` and `Profiles.delete()` orphan `{name}.modes.json`
+  Files:
+    - farmbot/accounts.py (lines 345-364; cf. farmbot/playmodes.py line 54)
+  What happens:
+    `Profiles` tracks `.toml`, `.png`, `.village.json`, and `.army.json`, but omits
+    `.modes.json` created by `playmodes.path_for()`.
+  Impact:
+    Renaming a profile loses its saved play modes; deleting a profile leaves its
+    `.modes.json` behind, so a new profile created later with the same name inherits
+    the deleted profile's modes.
+  Suggested fix:
+    Include `.modes.json` in `Profiles.rename()` and `Profiles.delete()`.
+
+
+================================================================================
+5. BUILDER BASE, SCHEDULE, CLAN, DONATE, CLAN GAMES, CAPITAL & WAR
+================================================================================
+
+5.1 Builder base walls are skipped when `wake_up` / `pause_when_idle` sends bot home
+  Files:
+    - farmbot/botparts/builder_base.py (lines 191-206)
+  What happens:
+    With `wake` on and no upgrades scheduled after walls (`bb_runs_after == False`,
+    the default), `if wake and self._bb_go_home(): return False` executes BEFORE
+    `if bcfg.walls:` (`builder.upgrade_walls`).
+  Impact:
+    When all builder base builders become busy, the bot sails home without spending
+    remaining loot on builder base walls.
+  Suggested fix:
+    Run builder base wall upgrades before calling `_bb_go_home()`.
+
+5.2 `schedule.day_off_every` runs even when `schedule.enabled = false`
+  Files:
+    - farmbot/botparts/schedule.py (lines 27-30)
+  What happens:
+    `if human.day_off(self._seed(), now.date(), sched.day_off_every): return ...`
+    executes BEFORE `if not sched.enabled: return None`.
+  Impact:
+    Disabling the schedule does not disable `day_off_every`; the bot still pauses for
+    entire days if `day_off_every > 0`.
+  Suggested fix:
+    Check `if not sched.enabled: return None` first.
+
+5.3 Isolated single hour in `active_hours` can lock out the entire day
+  Files:
+    - farmbot/botparts/schedule.py (lines 56-59)
+  What happens:
+    In `_off_the_hour()`, if `active_hours` has a single isolated hour and
+    `late + early >= 60`, both `now.minute < late` and `now.minute >= 60 - early`
+    apply to that same hour.
+  Impact:
+    The bot waits until `HH:late` and immediately treats the hour as ended, never
+    playing that day.
+  Suggested fix:
+    Clamp or skip edge offsets when `60 - early <= late` on a single-hour block.
+
+5.4 Transient troop request failure triggers a full cooldown
+  Files:
+    - farmbot/botparts/clan.py (lines 65-74)
+  What happens:
+    Only `clan.request_from_army(...) is False` resets `self._next_request = None`.
+    A failure returning `None` (or `(False, None)` from `clan.request_troops`) falls
+    through to line 73 and sets the full `request_every_minutes * 60` cooldown.
+  Impact:
+    One failed attempt to open the chat/army window suppresses troop requests for the
+    entire cooldown interval instead of retrying next round.
+  Suggested fix:
+    Do not set the full cooldown on failed opens (`None` / failure tuple).
+
+5.5 `builder._find_scaled()` ignores `threshold` when `below == 0`
+  Files:
+    - farmbot/tasks/builder.py (lines 125-134)
+  What happens:
+    Line 130 runs `match = game.find(name) if not below else None`, using the default
+    threshold instead of the caller-supplied `threshold`.
+  Suggested fix:
+    Call `game.find(name, threshold=threshold)` when `not below`.
+
+5.6 `donate._give()` filler check uses `main` instead of `wanted()`
+  Files:
+    - farmbot/tasks/donate.py (lines 613-622)
+  What happens:
+    When `fill=True` and a `main` unit hits its cap (`left[name] == 0`), it is removed
+    from `wanted()`. Line 622 checks `card.name not in main` instead of
+    `card.name not in wanted()`.
+  Impact:
+    The already-capped `main` unit is immediately donated again as filler without
+    scrolling to find other still-`unseen` units in `wanted()`.
+  Suggested fix:
+    Check `card.name not in wanted()` on line 622.
+
+5.7 `donate._give()` can overcount donations when the window closes after a tap
+  Files:
+    - farmbot/tasks/donate.py (lines 652-654)
+  What happens:
+    When `_title_on(game, after, win) != dy` (the donate window closed right after
+    tapping), it still calls `went_through(screen, after, dy, win)` comparing the old
+    window against the chat background behind it.
+  Impact:
+    Because the chat background differs from the closed window, `went_through()` almost
+    always returns `True`, overcounting `given + 1` even if the tap did not register.
+  Suggested fix:
+    Do not run pixel-diff `went_through()` against the chat background when the donate
+    window is no longer open.
+
+5.8 Clan Games issues (`clan_games.py`)
+  Files:
+    - farmbot/tasks/clan_games.py (line 545, lines 822-823 + 993, lines 1146-1152)
+  Issues:
+    a) Module-level mutable `_scroll = {"page": 0, "swipe": None}` is shared across
+       calls and bot instances.
+    b) `collect_rewards()` derives unlocked tier columns solely from `T.CG_INFO`
+       (the `"i"` icon on magic items). Tiers containing only non-magic-item rewards
+       (gold, elixir, dark elixir, gems, wall rings) are skipped.
+    c) `start()` returns `True` if `T.CG_TRASH` is shown (challenge already active).
+       When `_from_board()` executes `open_board(game) and start(game, swap) and
+       trash(game)`, an already-active challenge can be trashed immediately.
+
+5.9 Clan Capital uses module-level mutable globals
+  Files:
+    - farmbot/tasks/capital.py (lines 61, 827, 1221)
+  What happens:
+    `results`, `_scenery`, and `_counts` (keyed only by card `x` pixel position) are
+    module-level globals never cleared between armies, accounts, or concurrent bots.
+  Impact:
+    Learned card counts and raid results can collide/leak when switching armies or
+    running multiple accounts in one process.
+
+5.10 Misleading log message in `war.attacks()` when `open_war()` fails
+  Files:
+    - farmbot/tasks/war.py (lines 358-362)
+  What happens:
+    If `done > 0` and `open_war(game)` returns `False`, line 360 logs
+    `"no more attacks to make"` instead of reporting that the war screen failed to open.
+
+
+================================================================================
+6. CORE ENGINE, PERSISTENCE, CONCURRENCY & SECURITY
+================================================================================
+
+6.1 Race condition on `Vision` / `TemplateLibrary` during `Game.prefetch()`
+  Files:
+    - farmbot/game.py (lines 880-884)
+    - farmbot/vision.py (lines 44, 65, 375-409, 431-435)
+  What happens:
+    `Game.prefetch()` runs concurrent `vision.find_all()` calls on a thread pool, but
+    neither `Vision` nor `TemplateLibrary` guards `scales`, `_rest`, `_nearly`, or
+    `_cache` with locks.
+  Impact:
+    Check-then-act sequences can drop updates or corrupt cached state under concurrent
+    prefetch calls.
+  Suggested fix:
+    Protect shared dict/set mutations in `Vision` and `TemplateLibrary` with a lock.
+
+6.2 Missing `cols >= 0` bounds check in `Game._rescale()`
+  Files:
+    - farmbot/game.py (lines 722-728)
+  What happens:
+    `inside = cols < w` does not check `cols >= 0`.
+  Impact:
+    If `self.bar_shift` ever produces a negative column index, NumPy indexing silently
+    wraps pixels from the right edge of the screenshot to the left side of the bar.
+  Suggested fix:
+    Use `inside = (cols >= 0) & (cols < w)`.
+
+6.3 Non-atomic rewrite of `attacks.csv` in `history._upgrade_header()`
+  Files:
+    - farmbot/history.py (lines 104-117)
+  What happens:
+    Opens the CSV directly with `"w"`, truncating it in place before writing header
+    and body.
+  Impact:
+    A crash or I/O error mid-write destroys the entire attack history file.
+  Suggested fix:
+    Write to a unique temp file in the same directory and atomically replace via
+    `os.replace()`.
+
+6.4 Unguarded caches and fixed temp filenames (race conditions)
+  Files:
+    - farmbot/history.py (lines 171, 437, 450-455, 511-515): `_BOOKS` and `_READ`
+      caches have no lock across GUI/bot and `web.Dashboard` threads, and
+      `_save_totals()` writes to a PID-based temp filename shared by threads in the
+      same process.
+    - farmbot/accounts.py (lines 424-428): `SupercellIds._save()` writes to a fixed
+      `.tmp` path; `_ids_lock` only synchronizes within one process, not across
+      multiple COCFARM instances sharing `profiles/supercell_ids.json`.
+    - farmbot/playmodes.py (lines 88-93): `Store.save()` writes to a fixed `.tmp`
+      path with no lock.
+  Suggested fix:
+    Add locks for shared in-memory caches and use unique temp files (e.g.
+    `tempfile.NamedTemporaryFile(dir=..., delete=False)`) + `os.replace()`.
+
+6.5 Crash on double-minus strings in `history._loot()`
+  Files:
+    - farmbot/history.py (lines 148-152)
+  What happens:
+    `v.lstrip("-").isdigit()` returns `True` for strings like `"--5"`, causing
+    `int(v)` to raise `ValueError` instead of returning `None`.
+  Suggested fix:
+    Check with a regex (e.g. `re.fullmatch(r"-?\d+", v)`) or handle `ValueError`.
+
+6.6 Whitespace-only `discord_webhook` treated as configured
+  Files:
+    - farmbot/notify.py (lines 369, 395 vs. line 336)
+  What happens:
+    `discord_webhook` is checked for raw truthiness instead of `.strip()`, unlike
+    `telegram_token` and `telegram_chat_id`.
+  Impact:
+    A value like `"   "` makes `configured` return `True` and causes failed POSTs.
+  Suggested fix:
+    Strip `discord_webhook` before checking/using it.
+
+6.7 Cleartext token exposure in `web.py` when `lan = true`
+  Files:
+    - farmbot/web.py (lines 48-51, 143-164)
+  What happens:
+    When `lan = true`, the dashboard binds `0.0.0.0` over plain HTTP and passes the
+    access token in the URL query string (`?token=...`).
+  Impact:
+    Token is exposed in cleartext on the local network and stored in browser history /
+    proxy logs.
+  Suggested fix:
+    Warn clearly about plain HTTP on LAN, consider header/cookie-based auth after
+    initial login, or recommend running behind a TLS reverse proxy / localhost tunnel.

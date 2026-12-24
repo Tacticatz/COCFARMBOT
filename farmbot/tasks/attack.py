@@ -201,8 +201,9 @@ def league_settings(cfg: Config) -> Config:
     funnels or waits that only pay off in a long battle. The battle is left
     on the Overall Damage (see :func:`finish_battle`), not the loot."""
     a = cfg.attack
-    fast = replace(a, placement="spread", waves=1, troop_speed=9, wave_speed=9, hero_walk="off", funnel="off",
-                   quake_aim="spots", spell_placement="spread", hero_ability_delay=0.0, ability_health=0.0,
+    fast = replace(a, placement="spread", pair_sides=False, hero_side="round", waves=1, troop_speed=9, wave_speed=9,
+                   hero_walk="off", funnel="off", quake_aim="spots", spell_placement="spread",
+                   hero_ability_delay=0.0, ability_health=0.0,
                    taps_per_batch=max(a.taps_per_batch, LEAGUE_TAPS),
                    end_at_loot_share=0.0,  # (the bonus wants the damage: not left once most of the loot is in)
                    end_at_damage=0.0, end_at_stars=0)  # (nor before its damage, at a lower one or a star)
@@ -1997,8 +1998,8 @@ def finish_battle(game: Game, cfg: Config, target: Loot | None = None,
         at_end = at_end_damage >= LEAGUE_READS or at_stars >= LEAGUE_READS
         if bonus or at_end or stalled or enough or full or now - started >= acfg.battle_timeout:
             why, links = end_reason(
-                acfg, bonus=bonus, at_end_damage=at_end_damage >= LEAGUE_READS, at_stars=at_end, full=full,
-                enough=enough, stalled=stalled, damage=damage, stars=stars, share=share, no_loot=no_loot,
+                acfg, bonus=bonus, at_end_damage=at_end_damage >= LEAGUE_READS, at_stars=at_stars >= LEAGUE_READS,
+                full=full, enough=enough, stalled=stalled, damage=damage, stars=stars, share=share, no_loot=no_loot,
                 league_damage=league and font is not None, elapsed=now - started)
             log.info("Ending battle: %s", why, extra=diag.links(*links))
             if stalled:
@@ -2725,6 +2726,8 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
         if not far:
             rewind_bar(game, cfg)
     waves = 1 if scrolls else acfg.waves  # waves only when the whole army is on show
+    if scrolls and acfg.waves > 1:
+        log.info("The troop bar scrolls: deploying in 1 wave instead of %d", acfg.waves)
 
     placed: list[Card] = []
     singles_seen = placed_total = 0
@@ -2953,7 +2956,10 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
             spells_held = game.clock() - began
         cast_spells()
         # One more go for any hero that was refused, now on other points.
-        here += place_singles(game, [c for c in singles if c not in here], edge_points, cfg, fixed_points, own)
+        retry = [c for c in singles if c not in here]
+        if retry:
+            retry_own = {c: own[c] for c in retry if c in own}
+            here += place_singles(game, retry, edge_points, cfg, fixed_points, retry_own, quick=league)
         here += walked
         singles_seen += len(singles)
         troops_seen += len(troops)
@@ -2974,10 +2980,12 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
                               "hero/siege/Clan Castle card(s) were refused after every retry")
         log.warning("%s", game.deploy_failed)
     if scrolls and len(placed) < placed_total:
-        # Abilities need the cards on show: the bar's end may hold only some
-        # of them (or none), so look one screenful back too.
+        # Abilities need the cards on show: scroll back through earlier
+        # screenfuls (bounded by BAR_PAGES) to find the page with the most.
         placed = _placed_on_show(game, cfg)
-        if len(placed) < placed_total and scroll_bar(game, cfg, forward=False):
+        for _ in range(BAR_PAGES):
+            if len(placed) >= placed_total or not scroll_bar(game, cfg, forward=False):
+                break
             back = _placed_on_show(game, cfg)
             if len(back) > len(placed):
                 placed = back

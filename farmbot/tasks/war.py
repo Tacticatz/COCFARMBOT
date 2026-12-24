@@ -357,8 +357,12 @@ def attacks(game: Game, cfg: Config, dry_run: bool = False) -> int:
         while done < MOST_ATTACKS:
             opened = open_war(game)
             if not opened:
-                log.info("War: %s", "no more attacks to make" if done else "no attacks to make now (the war "
-                         "button shows none)" if opened is None else "no war (no war button on the home village)")
+                if opened is None:
+                    log.info("War: %s", "no more attacks to make" if done else "no attacks to make now (the war "
+                             "button shows none)")
+                else:
+                    log.info("War: %s", "couldn't open the war screen" if done else "no war (no war button on the "
+                             "home village)")
                 break
             if not battle_day(game):
                 log.info("War: it isn't battle day")

@@ -152,11 +152,15 @@ class AdbDevice:
         except DeviceError as exc:
             # The connection dropped (the emulator restarting its network, or an
             # adb server started afresh still finding it): reconnect once and retry.
-            if not any(s in str(exc) for s in DROPPED):
+            # Avoid matching shell stderr like "sh: ...: not found".
+            err = str(exc)
+            if args[:1] == ("shell",) and err.startswith("adb shell"):
+                raise
+            if not any(s in err for s in DROPPED):
                 raise
             log.info("Lost the connection to %s; reconnecting", self.serial)
             time.sleep(1 if ":" in self.serial else 3)  # an emulator-NNNN serial is found again by itself
-            self.connect(afresh="offline" in str(exc))
+            self.connect(afresh="offline" in err)
             return self._call(command, args)
 
     def _call(self, command: list[str], args: tuple[str, ...]) -> bytes:
@@ -377,12 +381,16 @@ class AdbDevice:
                 return
             except _NoServer:
                 log.debug("No adb server listening: pushing %s with adb push", remote)
-        with tempfile.NamedTemporaryFile(prefix="farmbot_push", delete=False) as fh:
-            fh.write(data)
+        fh = tempfile.NamedTemporaryFile(prefix="farmbot_push", delete=False)
         try:
+            with fh:
+                fh.write(data)
             self._adb("push", fh.name, remote)
         finally:
-            os.unlink(fh.name)
+            try:
+                os.unlink(fh.name)
+            except OSError:
+                pass
 
     def _push_direct(self, data: bytes, remote: str) -> None:
         try:

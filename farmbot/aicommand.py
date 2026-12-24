@@ -142,12 +142,12 @@ def _value(s: Setting, value: Any) -> Any:
             raise ValueError("not a list")
         if s.choices and any(str(v) not in s.choices for v in value):
             raise ValueError(f"only {', '.join(s.choices)}")
-        _parse(BY_PATH[s.path], value)
-        return [int(v) for v in value] if s.kind == "hours" else [str(v) for v in value]
+        parsed = _parse(BY_PATH[s.path], value)
+        return list(parsed) if s.kind in ("hours", "sides", "resources") else parsed
     if isinstance(value, bool) or not isinstance(value, (int, float, str)):
         raise ValueError("not a number")
     parsed = _parse(BY_PATH[s.path], value if s.kind == "amount" else str(value))  # (its range)
-    return f"{parsed:,}" if s.kind == "amount" else str(value)
+    return f"{parsed:,}" if s.kind == "amount" else str(parsed)
 
 
 def read_answer(text: str, settings: list[Setting]) -> Proposal:

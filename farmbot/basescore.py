@@ -41,7 +41,9 @@ class Reach:
 
 def edge(screen: np.ndarray, zone: ZoneConfig) -> list[Point]:
     """The base's edge while it's scouted: its building ring's points."""
-    ring = deployzone.detect(screen, zone) or deployzone.detect_busy(screen, zone)
+    ring = deployzone.detect(screen, zone)
+    if ring is None or not any(ring.sides.values()):
+        ring = deployzone.detect_busy(screen, zone)
     return [p for points in ring.sides.values() for p in points] if ring is not None else []
 
 

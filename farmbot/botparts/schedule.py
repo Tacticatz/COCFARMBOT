@@ -24,10 +24,10 @@ class ScheduleMixin:
                 self._daily_summary(self._today)
             self._today, self.attacks_today, self._daily_limit = now.date(), 0, None
         self._upgrades_done(now)
-        if human.day_off(self._seed(), now.date(), sched.day_off_every):
-            return "a day off today (plays again tomorrow)"
         if not sched.enabled:
             return None
+        if human.day_off(self._seed(), now.date(), sched.day_off_every):
+            return "a day off today (plays again tomorrow)"
         if now.hour not in sched.active_hours:
             upcoming = next(((now.hour + i) % 24 for i in range(1, 25) if (now.hour + i) % 24 in sched.active_hours), None)
             return "outside active hours" + (f" (resumes {upcoming:02d}:00)" if upcoming is not None else "")
@@ -53,9 +53,13 @@ class ScheduleMixin:
             log.info("Playing hours today: starting %d min into the hour, stopping %d min before it ends",
                      late, early)
         _, late, early = self._edges
-        if (now.hour - 1) % 24 not in hours and now.minute < late:
+        starts = (now.hour - 1) % 24 not in hours
+        ends = (now.hour + 1) % 24 not in hours
+        if starts and ends and late >= 60 - early:
+            return None  # single isolated hour: avoid locking out the entire day
+        if starts and now.minute < late:
             return f"playing hours start at {now.hour:02d}:{late:02d} today"
-        if (now.hour + 1) % 24 not in hours and now.minute >= 60 - early:
+        if ends and now.minute >= 60 - early:
             return f"playing hours ended at {now.hour:02d}:{60 - early:02d} today"
         return None
 

@@ -188,11 +188,6 @@ class BuilderBaseMixin:
             elif before_walls or not after_walls:
                 bb_upgrades(before_walls, walls_after=bcfg.walls)
         bb_runs_after = bool(bb_full and after_walls)  # (upgrades after the walls, this round)
-        if not bb_runs_after:
-            bb_reported()
-            if wake and self._bb_go_home():
-                self._no_battle()
-                return False
         walls = 0
         if bcfg.walls:
             # Before mode "auto" moves on, as the upgrades: walls spend a full
@@ -204,6 +199,11 @@ class BuilderBaseMixin:
                                           last=not may_leave and not bb_runs_after)
             self.session["walls"] += walls
             self._left_selected = not may_leave and not bb_runs_after
+        if not bb_runs_after:
+            bb_reported()
+            if wake and self._bb_go_home():
+                self._no_battle()
+                return False
         if bb_runs_after:
             bb_upgrades(after_walls, walls_after=False)
             bb_reported()

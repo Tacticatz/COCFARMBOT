@@ -619,7 +619,7 @@ def _give(game: Game, rows, main: list[str], fill: bool, pictures, limit: int,
             seen.update(wanted())
             screen = _flick_along(game, rows, dy, back=True, win=win)
             continue
-        if card is None or (card.name not in main and unseen):
+        if card is None or (card.name not in wanted() and unseen):
             # A main unit wanted may be further along the row: page on to
             # it (filling waits until every one has shown, or the row ends).
             if not unseen:
@@ -650,8 +650,8 @@ def _give(game: Game, rows, main: list[str], fill: bool, pictures, limit: int,
                 if _title_on(game, after, win) != dy or went_through(screen, after, dy, win):
                     break
             if _title_on(game, after, win) != dy:
-                # It closed: the request filled (this tap may have been the last).
-                return given + 1 if went_through(screen, after, dy, win) else given
+                # It closed: the request filled (chat background can't tell whether this tap registered).
+                return given
             if not went_through(screen, after, dy, win):
                 # Once more if it's still there in colour (a tap the game
                 # missed); a second that gives nothing: the request is full.

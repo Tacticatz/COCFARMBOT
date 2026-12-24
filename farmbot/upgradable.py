@@ -44,7 +44,7 @@ def path_for(village_path: str | Path | None) -> Path | None:
     if village_path is None:
         return None
     p = Path(village_path)
-    return p.with_name(p.name.replace("village", "upgradable") if "village" in p.name
+    return p.with_name(p.name[:-len("village.json")] + "upgradable.json" if p.name.endswith("village.json")
                        else p.stem + ".upgradable.json")
 
 
@@ -121,7 +121,9 @@ def busy(village: townhall.Village | None, which: str, choices: tuple[str, ...],
         if not ends:
             continue
         left = [t for t in ends if t > now]
-        out[name] = (len(ends), sum(village.counts.get(i, 0) for i in its), min(left) if left else None)
+        total = sum(village.counts.get(i, 0) for i in its)
+        # Count only still-running timers; when total is known, compare against it.
+        out[name] = (len(left), total, min(left) if left else None)
     return out
 
 
@@ -136,7 +138,8 @@ def left_to_start(path: str | Path | None, village: townhall.Village | None, whi
         return None
     names = set(seen.names) if choices is None else set(choices) & seen.names
     under_way = busy(village, which, tuple(names), now)
-    return {n for n in names if n not in under_way or under_way[n][0] < under_way[n][1]}
+    return {n for n in names if n not in under_way or under_way[n][0] == 0
+            or (under_way[n][1] > 0 and under_way[n][0] < under_way[n][1])}
 
 
 def item_levels(village: townhall.Village | None, which: str, choices: tuple[str, ...]) -> dict[str, int]:

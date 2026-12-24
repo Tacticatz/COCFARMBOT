@@ -62,12 +62,15 @@ class ClanMixin:
         if army:
             # From the army window: the Clan Castle emptied and the request sent in one
             # trip, the chat not opened for it (its timer isn't read there).
-            if clan.request_from_army(self.game, self.config.clan) is False:
-                self._next_request = None  # still on cooldown: looked at again next round
+            if not clan.request_from_army(self.game, self.config.clan):
+                self._next_request = None  # still on cooldown or failed to open: retry next round
                 return
             wait = None
         else:
-            _, wait = clan.request_troops(self.game, self.config.clan, close=False)
+            ok, wait = clan.request_troops(self.game, self.config.clan, close=False)
+            if not ok and not wait:
+                self._next_request = None  # failed to open/request with no cooldown read: retry next round
+                return
         # Back when the game's cooldown (read off the button) may be over, or
         # after the configured interval when it couldn't be read.
         self._next_request = self.game.clock() + (clan.soonest(wait) if wait

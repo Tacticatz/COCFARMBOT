@@ -343,23 +343,28 @@ class Profiles:
         return SupercellIds(self.folder / SUPERCELL_IDS)
 
     def rename(self, old: str, new: str) -> str:
-        """Renames the profile, with its picture, village export and army. Returns the
+        """Renames the profile, with its picture, village export, army and modes. Returns the
         new name; raises ValueError if it's empty or taken."""
         new = _safe(new)
         if not new or new.lower() in {n.lower() for n in self.names() if n != old}:
             raise ValueError(f"there's already a profile called {new}" if new else "give it a name")
+        from farmbot import playmodes
+
         for path, renamed in ((self.path(old), self.path(new)), (self.picture_path(old), self.picture_path(new)),
                               (self.village_path(old), self.village_path(new)),
-                              (self.army_path(old), self.army_path(new))):
+                              (self.army_path(old), self.army_path(new)),
+                              (playmodes.path_for(self.path(old)), playmodes.path_for(self.path(new)))):
             if path.exists():
                 path.rename(renamed)
         self.supercell_ids.rename(old, new)
         return new
 
     def delete(self, name: str) -> None:
-        """Deletes the profile, its picture, village export and army."""
+        """Deletes the profile, its picture, village export, army and modes."""
+        from farmbot import playmodes
+
         for path in (self.path(name), self.picture_path(name), self.village_path(name),
-                     self.army_path(name)):
+                     self.army_path(name), playmodes.path_for(self.path(name))):
             path.unlink(missing_ok=True)
         self.supercell_ids.rename(name, None)
 
@@ -423,9 +428,14 @@ class SupercellIds:
 
     def _save(self, links: dict[str, str]) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        temp = self.path.with_suffix(".tmp")
-        temp.write_text(json.dumps(links, indent=1, ensure_ascii=False, sort_keys=True), encoding="utf-8")
-        os.replace(temp, self.path)
+        fd, tmp_name = tempfile.mkstemp(dir=self.path.parent, prefix=f".{self.path.name}.", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(json.dumps(links, indent=1, ensure_ascii=False, sort_keys=True))
+            os.replace(tmp_name, self.path)
+        except OSError:
+            Path(tmp_name).unlink(missing_ok=True)
+            raise
 
 
 def share(source: Config, target: Config) -> None:

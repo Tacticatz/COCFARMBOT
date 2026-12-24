@@ -436,12 +436,15 @@ def _message_box(text: str, buttons: list, detail: str) -> int | None:
 
     buttons = [b[0] if isinstance(b, tuple) else b for b in buttons]
     offered = [b for b in buttons if b != "Close"][:3]
+    has_cancel_close = len(offered) < 3
     keys = ["Yes", "No", "Cancel"][:len(offered)]
     lines = [text, "", *(f"{key}: {words}" for key, words in zip(keys, offered))]
-    if len(offered) < 3:
+    if has_cancel_close:
         lines.append("Cancel: Close" if len(offered) == 2 else "No: Close")
     style = (0x3 if len(offered) >= 2 else 0x4) | 0x30  # MB_YESNOCANCEL or MB_YESNO, with a warning icon
     answer = ctypes.windll.user32.MessageBoxW(None, "\n".join(lines + ["", detail]), "COCFARM", style | 0x10000)
+    if answer == 2 and has_cancel_close:  # IDCANCEL on Close
+        return buttons.index("Close") if "Close" in buttons else None
     pressed = {6: 0, 7: 1, 2: 2}.get(answer)  # IDYES, IDNO, IDCANCEL
     if pressed is None or pressed >= len(offered):
         return buttons.index("Close") if "Close" in buttons else None

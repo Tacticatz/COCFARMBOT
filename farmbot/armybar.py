@@ -83,7 +83,10 @@ def _background_hue(hsv: np.ndarray, rect: Rect) -> float:
     over the middle of its height, where the picture rarely reaches."""
     y0, y1 = rect.y + int(rect.h * 0.35), rect.y + int(rect.h * 0.65)
     sides = [hsv[y0:y1, rect.x + 5:rect.x + 12], hsv[y0:y1, rect.x + rect.w - 12:rect.x + rect.w - 5]]
-    pixels = np.concatenate([s.reshape(-1, 3) for s in sides if s.size])
+    parts = [s.reshape(-1, 3) for s in sides if s.size]
+    if not parts:
+        return -1.0
+    pixels = np.concatenate(parts)
     coloured = pixels[pixels[:, 1] > 150]  # siege backgrounds are strongly coloured
     return float(np.median(coloured[:, 0])) if len(coloured) > len(pixels) // 3 else -1.0
 
@@ -346,9 +349,10 @@ def empty_bar(screen: np.ndarray, card: Card) -> bool:
     over the card, dark inside. (12 Dec: a Dragon Duke alive with a sliver
     of health, his card grey from his ability, was read as fallen.)"""
     top = max(card.top - 30, 0)
-    hsv = cv2.cvtColor(screen[top:card.top + 32, card.left + 8:card.right - 8], cv2.COLOR_BGR2HSV)
-    if not hsv.size:
+    patch = screen[top:card.top + 32, card.left + 8:card.right - 8]
+    if not patch.size:
         return False
+    hsv = cv2.cvtColor(patch, cv2.COLOR_BGR2HSV)
     hue = hsv[:, :, 0]
     red = ((hue <= BAR_HUE_RED) | (hue >= 180 - BAR_HUE_RED)) & (hsv[:, :, 1] > 180) & (hsv[:, :, 2] > 150)
     edges = [r for r in range(len(red)) if red[r].mean() >= EMPTY_BAR_RED]
@@ -366,7 +370,9 @@ def ability_state(screen: np.ndarray, card: Card, cfg: BarConfig) -> str | None:
         return None
     spent = is_spent(screen, card, cfg)
     if hero_bar(screen, card) is None:
-        return "down" if spent else None
+        if spent and not empty_bar(screen, card) and art_brightness(screen, card) < FALLEN_DARK:
+            return "down"
+        return None
     return "used" if spent else "ready"
 
 
@@ -374,8 +380,11 @@ def hero_bar(screen: np.ndarray, card: Card) -> tuple[float, int] | None:
     """A placed hero's health and its bar's colour (OpenCV hue; the bar
     over the hero's head on the field is the same), or ``None``."""
     top = max(card.top - 30, 0)
-    left, right = card.left + 8, card.right - 8
-    hsv = cv2.cvtColor(screen[top:card.top + 32, left:right], cv2.COLOR_BGR2HSV)
+    left, right = max(card.left + 8, 0), min(card.right - 8, screen.shape[1])
+    patch = screen[top:card.top + 32, left:right]
+    if not patch.size:
+        return None
+    hsv = cv2.cvtColor(patch, cv2.COLOR_BGR2HSV)
     hue, bright = hsv[:, :, 0], (hsv[:, :, 1] > 150) & (hsv[:, :, 2] > 150)
     # (18 Nov: from green to orange it passes yellow, hue ~38, which was read as no bar)
     green = bright & ((hue <= 85) | (hue >= 180 - BAR_HUE_RED))
@@ -402,9 +411,13 @@ def hero_bar(screen: np.ndarray, card: Card) -> tuple[float, int] | None:
     # over a Champion's card read 100% while her bar, just under it, showed 28%); her bar stops at
     # the card's border (18 Nov: a full bar runs to the far side of the looked-at width, and
     # taking that for grass read flecks of her equipment icons as 22%).
-    past = cv2.cvtColor(screen[top:card.top + 32, right:right + 16], cv2.COLOR_BGR2HSV)
-    beyond = ((past[:, :, 1] > 150) & (past[:, :, 2] > 150) & ((past[:, :, 0] <= 85) | (past[:, :, 0] >= 180 - BAR_HUE_RED))
-              if past.size else np.zeros((len(green), 1), bool))
+    past_patch = screen[top:card.top + 32, right:right + 16]
+    if past_patch.size:
+        past = cv2.cvtColor(past_patch, cv2.COLOR_BGR2HSV)
+        beyond = ((past[:, :, 1] > 150) & (past[:, :, 2] > 150)
+                  & ((past[:, :, 0] <= 85) | (past[:, :, 0] >= 180 - BAR_HUE_RED)))
+    else:
+        beyond = np.zeros((len(green), 1), bool)
     def _past(i: int) -> bool:  # (the strip's rows, any: its soft top row is patchier)
         up, down = _block(runs, i)
         return max(beyond[r].mean() for r in range(up + 1, down)) >= 0.8

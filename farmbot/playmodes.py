@@ -24,6 +24,8 @@ import copy
 import json
 import logging
 import os
+import tempfile
+import threading
 from dataclasses import asdict, fields, replace
 from pathlib import Path
 
@@ -74,6 +76,9 @@ def clean_name(name: str) -> str:
     return name
 
 
+_SAVE_LOCK = threading.Lock()
+
+
 class Store:
     """An account's modes, as read from its file."""
 
@@ -87,10 +92,16 @@ class Store:
 
     def save(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        temp = self.path.with_suffix(".tmp")
-        temp.write_text(json.dumps({"active": self.active, "modes": self.modes}, indent=1, ensure_ascii=False),
-                        encoding="utf-8")
-        os.replace(temp, self.path)
+        data = json.dumps({"active": self.active, "modes": self.modes}, indent=1, ensure_ascii=False)
+        with _SAVE_LOCK:
+            fd, tmp_name = tempfile.mkstemp(dir=self.path.parent, prefix=f".{self.path.name}.", suffix=".tmp")
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as f:
+                    f.write(data)
+                os.replace(tmp_name, self.path)
+            except OSError:
+                Path(tmp_name).unlink(missing_ok=True)
+                raise
 
 
 def load(path: Path) -> Store:

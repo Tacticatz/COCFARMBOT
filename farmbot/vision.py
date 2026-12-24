@@ -384,7 +384,8 @@ class Vision:
                 found = match_template(screen, image, threshold, region, tname)
                 if found:
                     self.scales[tname] = 1.0
-            if not found and self.scales.get(tname) == 1.0 and self.window_scale != 1.0 and self._two_sizes(tname):
+            if not found and self.scales.get(tname) in (None, 1.0) and self.window_scale != 1.0 \
+                    and self._two_sizes(tname):
                 found = match_template(screen, _resized(image, self.window_scale), threshold, region, tname)
                 if found:
                     self.scales[tname] = self.window_scale

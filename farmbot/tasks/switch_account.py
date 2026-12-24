@@ -274,13 +274,14 @@ def _pick(game: Game, avoid: Callable[[Card], bool], seen_cards: list[Card] | No
     for i in range(MAX_SWIPES + 1):
         cards = read_cards(game)
         if seen_cards is not None:
-            seen_cards.extend(c for c in cards if c.key not in {s.key for s in seen_cards})
+            known = {s.key for s in seen_cards if s.key}
+            seen_cards.extend(c for c in cards if not c.key or c.key not in known)
         for card in cards:
-            if card.key not in seen and not avoid(card):
+            if (not card.key or card.key not in seen) and not avoid(card):
                 log.info("Switch account: to %s", card.label)
                 game.tap(card.x + card.w // 2, card.y + card.h // 2)
                 return card
-        new = {c.key for c in cards} - seen
+        new = {c.key for c in cards if c.key} - seen
         seen |= new
         bottom, top = (cards[-1], cards[0]) if cards else (None, None)
         if not new or i == MAX_SWIPES or bottom.y + bottom.h < MORE_BELOW * game.size[1]:

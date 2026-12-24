@@ -127,7 +127,7 @@ def _find_scaled(game: Game, name: str, threshold: float = BOAT_THRESHOLD,
     """Centre of ``name`` on screen at whatever size it shows, or ``None``.
     ``below``: the point this many of its heights under its centre instead."""
     game.refresh()
-    match = game.find(name) if not below else None
+    match = game.find(name, threshold=threshold) if not below else None
     if match is not None:
         return match.x, match.y
     found = _sized_match(game, name, BOAT_SIZES, threshold)

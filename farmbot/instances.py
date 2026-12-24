@@ -507,13 +507,14 @@ def claim_account(name: str) -> int | None:
     from farmbot import claims
 
     me = current() or 1
+    wanted = name.lower()
     with _accounts_lock:
-        other = next((n for n, playing in accounts_playing.items() if n != me and playing == name), None)
+        other = next((n for n, playing in accounts_playing.items() if n != me and playing.lower() == wanted), None)
         if other is None:  # (and not another COCFARM program's farm: see farmbot.claims)
             other = claims.claim(claims.account_name(name), me)
         if other is None:
             previous = accounts_playing.get(me)
-            if previous and previous != name:
+            if previous and previous.lower() != wanted:
                 claims.release(claims.account_name(previous))
             accounts_playing[me] = name
         return other

@@ -117,9 +117,11 @@ def pictures(library: TemplateLibrary) -> dict[str, list[np.ndarray]]:
     """Each unit's pictures, by name."""
     out = {}
     for name in names(library):
-        path = OLDER.get(name, f"{UNIT_DIR}/{name}")
+        path = f"{UNIT_DIR}/{name}"
         if not library.has(path):
-            path = f"{UNIT_DIR}/{name}"
+            path = OLDER.get(name, path)
+        if not library.has(path):
+            continue
         out[name] = [picture for _, picture in library.get(path)]
     return out
 

@@ -370,7 +370,6 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         self._version_folder = None  # where the game's version is kept (farmbot/compat.py)
         self._plan_said = None  # the Town Hall plan last said in the log
         self._said_no_stops = False  # "stops don't apply while not attacking" said once
-        self._look_at: float | None = None  # the clock when the next idle look is due (kept across waits)
         # The human-like habits that span rounds (farmbot/human.py):
         self._closed_for: str | None = None  # the pause the game was closed for ("Close the game when not playing")
         self._fresh_at: float | None = None  # the clock when it last was fresh: the start, or a break's end
@@ -473,6 +472,9 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             self._bb_report, self._bb_started, self._bb_sent_home, self._wake_visit = None, False, False, None
             self._recipe_done, self._recipe_tries = None, 0  # (that account's recipes)
             self._army_done, self._army_tries = None, 0  # (and army)
+            for attr in ("empty_filters", "equipment_next", "equipment_passed"):
+                if hasattr(self.game, attr):
+                    delattr(self.game, attr)
         return True
 
     def _claim(self, name: str) -> None:
@@ -1230,7 +1232,6 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             if self._on_storage_max:
                 self._on_storage_max(village, maxes)
         if village == "home" and read:
-            s = self.config.search
             self._fit_search_minimums()
         where = "Storages" if village == "home" else "Builder storages"
         if maxes:
@@ -1376,6 +1377,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         elif kept_file is not None and "given_up" in armydata.load(kept_file):
             armydata.save(kept_file, given_up=[], today=self._now().date())
         self._army_done, self._army_tries = key, 0
+        self._recipe_done = None  # (My Army holds attack.army now, not a previously applied recipe)
 
     def _read_my_army(self) -> None:
         """Read my army from the game (Army tab): My Army's units and space
@@ -2044,17 +2046,37 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             return False
         if self._idle_rounds < TOWN_HALL_ROUNDS:
             return False
-        back = min(done + timedelta(minutes=1), now + TOWN_HALL_LOOK)
+        from farmbot import advice
+
+        builder_in = advice.builder_free_in(self.village, now.timestamp())
+        next_builder = (now + timedelta(seconds=builder_in) + timedelta(minutes=1)) if builder_in is not None else None
+        if next_builder is not None and next_builder < done:
+            if builder_in <= 600:
+                log.info("Town Hall: another builder is free in %d min (before the Town Hall at %s): staying open",
+                         max(1, int(builder_in // 60)), f"{done:%a %H:%M}")
+                return False
+            back = min(next_builder, now + TOWN_HALL_LOOK)
+            until_label = f"next builder ({next_builder:%a %H:%M})"
+        else:
+            back = min(done + timedelta(minutes=1), now + TOWN_HALL_LOOK)
+            until_label = f"Town Hall ({done:%a %H:%M})"
         if not self._town_hall_rested:
-            log.info("Town Hall: it's being upgraded until %s, gold and elixir are full and there's nothing left "
-                     "to upgrade: resting until then (looking in every %g hours)", f"{done:%a %H:%M}",
-                     TOWN_HALL_LOOK.total_seconds() / 3600)
-            self.notifier.send("Resting while the Town Hall upgrades", "Gold and elixir are full and nothing is "
-                               f"left to upgrade, so the farm rests until the Town Hall is done ({done:%a %H:%M}).",
-                               "on_stopped", "info")
+            if next_builder is not None and next_builder < done:
+                log.info("Town Hall: it's being upgraded until %s, gold and elixir are full, and the next builder is "
+                         "free at %s: resting until then (looking in every %g hours)", f"{done:%a %H:%M}",
+                         f"{next_builder:%a %H:%M}", TOWN_HALL_LOOK.total_seconds() / 3600)
+                self.notifier.send("Resting until the next builder", "Gold and elixir are full and no builder is free; "
+                                   f"the farm rests until the next builder finishes ({next_builder:%a %H:%M}).",
+                                   "on_stopped", "info")
+            else:
+                log.info("Town Hall: it's being upgraded until %s, gold and elixir are full and there's nothing left "
+                         "to upgrade: resting until then (looking in every %g hours)", f"{done:%a %H:%M}",
+                         TOWN_HALL_LOOK.total_seconds() / 3600)
+                self.notifier.send("Resting while the Town Hall upgrades", "Gold and elixir are full and nothing is "
+                                   f"left to upgrade, so the farm rests until the Town Hall is done ({done:%a %H:%M}).",
+                                   "on_stopped", "info")
         self._town_hall_rested = True
-        self.status(f"Town Hall upgrading (done {done:%a %H:%M}), nothing left to upgrade: "
-                    f"looking again at {back:%H:%M}")
+        self.status(f"Resting until {until_label}: looking again at {back:%H:%M}")
         try:
             self.game.device.stop_app(cfg.device.package)
         except DeviceError as stop:

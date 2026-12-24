@@ -18,6 +18,9 @@ import hashlib
 import json
 import logging
 import os
+import re
+import tempfile
+import threading
 from bisect import bisect_right
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timedelta
@@ -112,9 +115,15 @@ def _upgrade_header(path: Path) -> None:
     with path.open(newline="", encoding="utf-8") as f:
         f.readline()  # (the old header)
         rest = f.read()
-    with path.open("w", newline="", encoding="utf-8") as f:
-        csv.writer(f).writerow(COLUMNS)
-        f.write(rest)
+    fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", newline="", encoding="utf-8") as f:
+            csv.writer(f).writerow(COLUMNS)
+            f.write(rest)
+        os.replace(tmp_name, path)
+    except OSError:
+        Path(tmp_name).unlink(missing_ok=True)
+        raise
 
 
 def add(a: Loot, b: Loot) -> Loot:
@@ -147,7 +156,7 @@ class Row:
 
 def _loot(row: dict, prefix: str) -> Loot | None:
     values = [row.get(prefix + k) or "" for k in ("gold", "elixir", "dark")]
-    if not all(v.lstrip("-").isdigit() for v in values):
+    if not all(re.fullmatch(r"-?\d+", v) for v in values):
         return None
     return Loot(*(int(v) for v in values))
 
@@ -434,6 +443,7 @@ def totals_path(path: str | Path) -> Path:
     return path.with_name(f"{path.stem}-totals.json")
 
 
+_BOOKS_LOCK = threading.Lock()
 _BOOKS: dict[Path, tuple[tuple, Book]] = {}  # books read, by log: (its size, time changed and the day, the book)
 
 
@@ -447,12 +457,13 @@ def book(path: str | Path, today: date | None = None) -> Book:
     except OSError:
         return Book(since=since)
     key = (stat.st_size, stat.st_mtime_ns, since)
-    known = _BOOKS.get(path)
-    if known is None or known[0] != key:
-        if not path.is_file():
-            return Book(since=since)
-        known = _BOOKS[path] = (key, _read_book(path, since))
-    return known[1]
+    with _BOOKS_LOCK:
+        known = _BOOKS.get(path)
+        if known is None or known[0] != key:
+            if not path.is_file():
+                return Book(since=since)
+            known = _BOOKS[path] = (key, _read_book(path, since))
+        return known[1]
 
 
 def _read_book(path: Path, since: date) -> Book:
@@ -508,14 +519,16 @@ def _save_totals(path: Path, found: Book, data: bytes) -> None:
             "accounts": {k: asdict(v) for k, v in found.past_accounts.items()},
             "days": {f"{day}": [n, loot.gold, loot.elixir, loot.dark] for day, (n, loot) in found.past_days.items()}}
     target = totals_path(path)
-    temp = target.with_name(f"{target.name}.{os.getpid()}.tmp")
+    tmp_name = None
     try:
-        temp.write_text(json.dumps(kept, ensure_ascii=False, separators=(",", ":"), default=datetime.isoformat),
-                        encoding="utf-8")
-        os.replace(temp, target)
+        fd, tmp_name = tempfile.mkstemp(dir=target.parent, prefix=f".{target.name}.", suffix=".tmp")
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(json.dumps(kept, ensure_ascii=False, separators=(",", ":"), default=datetime.isoformat))
+        os.replace(tmp_name, target)
     except OSError as exc:  # (only slower without it)
         log.debug("The history's totals weren't kept: %s", exc)
-        temp.unlink(missing_ok=True)
+        if tmp_name is not None:
+            Path(tmp_name).unlink(missing_ok=True)
 
 
 def totals_for(path: str | Path, day: date) -> tuple[int, Loot]:
