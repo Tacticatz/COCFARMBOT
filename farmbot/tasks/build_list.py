@@ -890,16 +890,25 @@ def _names_to_the_end(game: Game, lst: BuildList, which: str) -> set[str] | None
     for _ in range(MAX_SORTED_SCROLLS):
         # Every name on the page (a row whose price isn't made out still has its name); and
         # every price with a name above it, else a name's been missed.
-        lines = row_names.read(game, lst, which)
-        if lines is None:
-            return None
-        found = rows(game, lst.resources, lst)
-        named = row_names.match(found, lines)
-        # (A row at the list's top edge may have its name cut off: read on the page before.)
-        unread = [r for r in found if named[r] is None and r.y + WALL_ROW_BAND[0] >= LIST_TOP]
+        unread: list[Row] = []
+        lines = None
+        for attempt in range(3):
+            if attempt > 0:
+                settle_list(game)
+                game.refresh()
+            lines = row_names.read(game, lst, which)
+            if lines is None:
+                return None
+            found = rows(game, lst.resources, lst)
+            named = row_names.match(found, lines)
+            # (A row at the list's top edge may have its name cut off: read on the page before.)
+            unread = [r for r in found if named[r] is None and r.y + WALL_ROW_BAND[0] >= LIST_TOP]
+            if not unread:
+                break
         if unread:
-            log.info("Upgrades: %d row(s) of the list without a name read: not sure what's left to upgrade",
-                     len(unread))
+            details = ", ".join(f"{r.kind} {r.price:,} @ y={r.y}" for r in unread)
+            log.info("Upgrades: %d row(s) of the list without a name read (%s): not sure what's left to upgrade",
+                     len(unread), details)
             return None
         seen |= {n for _, n in lines if n}
         if list_ends_here(game):

@@ -73,7 +73,7 @@ TOWN_HALL_MONEY = ("gold",)  # what the Town Hall's upgrade costs
 # time) for this long, unless the resource has grown by PICKED_MORE.
 PICKED_NONE_FOR = 1800.0
 PICKED_MORE = 1.25
-SURVEY_AGAIN = 3600.0  # s before a list that couldn't be read through is tried again
+SURVEY_AGAIN = 900.0  # s before a list that couldn't be read through is tried again (15 min)
 MAX_FREE_BUILDINGS = 5  # free new buildings (walls, mostly) put down in a round, a list trip each:
 # the rest wait for later rounds, so the farm keeps attacking
 # What each kind of upgrade may spend, in the order it's tried.

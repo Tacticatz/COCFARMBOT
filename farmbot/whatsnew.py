@@ -18,6 +18,12 @@ from farmbot.update import STATE, _load, _save, parse_version
 KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
+    "1.15.7": [
+        ("Improved", "More reliable Build list reading",
+         "When a row's name is missed while scrolling the Build list, the bot now settles and retries up to 3 times "
+         "before giving up, logs the exact unreadable row (kind, price, y-position), and retries failed surveys "
+         "after 15 minutes instead of 60."),
+    ],
     "1.15.6": [
         ("New", "Optional YOLO ONNX building detection",
          "Drop a YOLOv8/YOLOv11 ONNX model at models/buildings.onnx with class names in models/buildings.txt and "
