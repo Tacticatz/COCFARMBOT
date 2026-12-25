@@ -18,6 +18,18 @@ from farmbot.update import STATE, _load, _save, parse_version
 KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
+    "1.15.4": [
+        ("New", "Per-unit and building categories in Settings → Pictures",
+         "Added individual optional entries for every troop, spell, siege machine, hero (both Battle cards and "
+         "My Army), plus enemy loot buildings (Gold Mine, Elixir Collector, Dark Elixir Drill, storages) and "
+         "key defenses, along with a category filter dropdown."),
+        ("New", "Auto-capture unknown battle cards",
+         "Unrecognized troop and spell cards are automatically saved (deduplicated) to screens/unknown_cards/. "
+         "Use Assign unknown card… in Settings → Pictures to file them with one click."),
+        ("Fixed", "Correct My Army template path hints",
+         "Updated Automatic Army fallback messages to point to templates/army/<name>.png instead of "
+         "templates/cards/units/."),
+    ],
     "1.15.3": [
         ("Improved", "Clearer Manual vs. Automatic Army UI",
          "Your army now clearly separates Manual (saved recipe in Clash of Clans) and Automatic (bot builds "

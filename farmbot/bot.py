@@ -1343,7 +1343,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         if not kept:
             log.warning("Army: nothing of the shared army can be built on this account: My Army is left as it is. "
                         "Manual fallback: save the army in Clash of Clans (Battle → Edit Army → Saved Recipes) and "
-                        "enter its name under Army recipe, or add missing troop PNGs to templates/cards/units/<name>/",
+                        "enter its name under Army recipe, or add missing troop PNGs to templates/army/<name>.png",
                         extra=links)
             self._army_done, self._army_tries = key, 0
             return False

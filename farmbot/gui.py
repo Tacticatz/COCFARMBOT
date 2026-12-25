@@ -8680,7 +8680,8 @@ class FarmbotWindow(FluentWindow):
             card.contentLabel.setText(
                 f"Active: {summary}\n"
                 "Automatic mode wins over the manual recipe above. If a unit picture is missing or building fails, "
-                "add PNGs in templates/cards/units/<name>/ — or click Clear and use Manual: Army recipe instead."
+                "add PNGs in templates/army/<name>.png (Settings → Pictures → My Army cards) — or click Clear and "
+                "use Manual: Army recipe instead."
             )
         else:
             card.contentLabel.setText(
@@ -10201,11 +10202,22 @@ class FarmbotWindow(FluentWindow):
     def _pictures(self, page: Page) -> Pieces:
         body = QHBoxLayout()
         body.setSpacing(16)
+        left = QVBoxLayout()
+        left.setSpacing(8)
+        self.picture_filter = ComboBox()
+        self.picture_filter.setFixedWidth(240)
+        self.picture_filter.addItem("All categories", userData="__all__")
+        self.picture_filter.addItem("Missing only", userData="__missing__")
+        for feat in dict.fromkeys(p.feature for p in catalog.PICTURES):
+            self.picture_filter.addItem(feat, userData=feat)
+        self.picture_filter.currentIndexChanged.connect(lambda _: self._refresh_pictures())
+        left.addWidget(self.picture_filter)
         self.picture_list = ListWidget()
         self.picture_list.setFixedWidth(240)
-        self.picture_list.setMinimumHeight(480)
+        self.picture_list.setMinimumHeight(440)
         self.picture_list.currentRowChanged.connect(lambda _: self._picture_selected())
-        body.addWidget(self.picture_list)
+        left.addWidget(self.picture_list, 1)
+        body.addLayout(left)
 
         right = QVBoxLayout()
         right.setSpacing(10)
@@ -10235,6 +10247,10 @@ class FarmbotWindow(FluentWindow):
         self.capture_button.clicked.connect(self._capture_screen)
         open_button = PushButton(FIF.FOLDER, "Open image…")
         open_button.clicked.connect(self._open_screen)
+        unknown_button = PushButton(FIF.SEARCH, "Assign unknown card…")
+        unknown_button.setToolTip("Pick an auto-captured card from screens/unknown_cards/ and save it directly into "
+                                  "the selected unit picture (removing it from the inbox).")
+        unknown_button.clicked.connect(self._assign_unknown_card)
         self.variant_name = LineEdit()
         self.variant_name.setPlaceholderText("name, e.g. gold")
         self.variant_name.setFixedWidth(160)
@@ -10242,7 +10258,7 @@ class FarmbotWindow(FluentWindow):
         self.save_picture_button = PrimaryPushButton(FIF.SAVE, "Save picture")
         self.save_picture_button.clicked.connect(self._save_picture)
         # Two rows, so the panel fits beside the list at the window's smallest.
-        for w in (self.capture_button, open_button):
+        for w in (self.capture_button, open_button, unknown_button):
             buttons.addWidget(w)
             yield
         buttons.addStretch(1)
@@ -10265,9 +10281,16 @@ class FarmbotWindow(FluentWindow):
     def _refresh_pictures(self, keep: str | None = None) -> None:
         library = self.library()
         row = self.picture_list.currentRow()
+        flt = self.picture_filter.currentData() if hasattr(self, "picture_filter") else "__all__"
+        if flt == "__missing__":
+            shown = [p for p in catalog.PICTURES if not catalog.present(library, p)]
+        elif flt and flt != "__all__":
+            shown = [p for p in catalog.PICTURES if p.feature == flt]
+        else:
+            shown = list(catalog.PICTURES)
         self.picture_list.blockSignals(True)
         self.picture_list.clear()
-        for picture in catalog.PICTURES:
+        for picture in shown:
             have = catalog.present(library, picture)
             recommended = picture.feature == catalog.QUICK_EXIT
             mark = "✓" if have else "✗" if picture.required else "!" if recommended else "○"
@@ -10277,10 +10300,13 @@ class FarmbotWindow(FluentWindow):
                             f"{'in place' if have else 'missing'}")
             item.setForeground(QColor(str(PICTURE_MARKS[mark])))
             self.picture_list.addItem(item)
-        if keep:
-            row = next(i for i, p in enumerate(catalog.PICTURES) if p.name == keep)
-        elif row < 0:  # the first picture worth adding
-            row = next((i for i, p in enumerate(catalog.PICTURES)
+        if not shown:
+            self.picture_list.blockSignals(False)
+            return
+        if keep and any(p.name == keep for p in shown):
+            row = next(i for i, p in enumerate(shown) if p.name == keep)
+        elif row < 0 or row >= len(shown):  # the first picture worth adding
+            row = next((i for i, p in enumerate(shown)
                         if (p.required or p.feature == catalog.QUICK_EXIT) and not catalog.present(library, p)), 0)
         self.picture_list.blockSignals(False)
         self.picture_list.setCurrentRow(row)
@@ -10362,6 +10388,39 @@ class FarmbotWindow(FluentWindow):
                 self.events.put(("screen", str(exc)))
 
         self._spawn(work)
+
+    def _assign_unknown_card(self) -> None:
+        """Load an auto-captured card crop from screens/unknown_cards/ and save it directly
+        into the currently selected picture entry."""
+        import cv2
+        from farmbot import roles
+
+        folder = roles.UNKNOWN_DIR
+        folder.mkdir(parents=True, exist_ok=True)
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Pick auto-captured unknown card", str(folder), "Images (*.png)"
+        )
+        if not path:
+            return
+        image = cv2.imdecode(np.fromfile(path, np.uint8), cv2.IMREAD_COLOR)
+        if image is None:
+            notice(InfoBarIcon.ERROR, "Can't open that file", path, duration=4000, parent=self)
+            return
+        picture = self.selected_picture()
+        variant = self.variant_name.text().strip() or Path(path).stem
+        root = Path(self.config.bot.templates)
+        try:
+            saved = catalog.save_crop(root, picture, image, variant if picture.folder else "")
+        except OSError as exc:
+            notice(InfoBarIcon.ERROR, "Couldn't save picture", str(exc), duration=5000, parent=self)
+            return
+        try:
+            Path(path).unlink(missing_ok=True)
+        except OSError:
+            pass
+        shown = saved.relative_to(root.parent) if saved.is_relative_to(root.parent) else saved
+        notice(InfoBarIcon.SUCCESS, "Picture assigned", f"Saved to {shown}", duration=5000, parent=self)
+        self._refresh_pictures(keep=picture.name)
 
     def _open_screen(self) -> None:
         import cv2

@@ -40,14 +40,16 @@ it was before: in its place in the bar, its spells with the others.
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import math
+from pathlib import Path
 from typing import TYPE_CHECKING, Iterable, Iterator
 
 import cv2
 import numpy as np
 
-from farmbot import armybar
+from farmbot import armybar, imagefile
 from farmbot.armybar import Card
 from farmbot.geometry import Point
 
@@ -64,6 +66,8 @@ OLDER = {"bat_spell": "cards/bat_spell", "earthquake_spell": "cards/earthquake_s
 
 FLOOR = 0.8  # a card is a unit when its best picture matches this well...
 MARGIN = 0.05  # ...and better by this than any other unit's (Heal and Jump look alike: 0.78)
+UNKNOWN_DIR = Path("screens/unknown_cards")  # auto-captured unrecognized battle cards for easy labeling
+UNKNOWN_MAX = 100
 
 # Troops: the order they go in, lowest first.
 TANK, MELEE, BREAKER, RANGED = 0, 1, 2, 3
@@ -134,7 +138,34 @@ def likeness(screen: np.ndarray, card: Card, picture: np.ndarray) -> float:
     return float(cv2.matchTemplate(area, picture, cv2.TM_CCOEFF_NORMED).max())
 
 
-def identify(screen: np.ndarray, cards: list[Card], known: dict[str, list[np.ndarray]]) -> dict[Card, str]:
+def save_unknown_card(screen: np.ndarray, card: Card, folder: Path = UNKNOWN_DIR) -> Path | None:
+    """Save an unrecognized troop/spell card crop for review in Settings → Pictures.
+
+    Deduplicated by a small grayscale thumbnail hash and capped at ``UNKNOWN_MAX`` files.
+    """
+    try:
+        crop = armybar.card_art(screen, card)
+        if crop is None or crop.size == 0 or crop.shape[0] < 16 or crop.shape[1] < 16:
+            return None
+        thumb = cv2.resize(cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY), (8, 8))
+        # Quantize slightly so tiny compression noise doesn't create duplicate captures.
+        digest = hashlib.sha1((thumb // 8).tobytes()).hexdigest()[:12]
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / f"unknown_{card.kind}_{digest}.png"
+        if path.exists():
+            return path
+        if sum(1 for _ in folder.glob("*.png")) >= UNKNOWN_MAX:
+            return None
+        if imagefile.write(str(path), crop):
+            log.info("Saved unknown %s card for labeling: %s", card.kind, path)
+            return path
+    except (OSError, cv2.error):
+        return None
+    return None
+
+
+def identify(screen: np.ndarray, cards: list[Card], known: dict[str, list[np.ndarray]],
+             save_unknown: bool = True) -> dict[Card, str]:
     """The troop and spell cards that a picture clearly matches, and which
     unit each is: the best-matching unit, if it matches well (``FLOOR``)
     and better than any other unit by ``MARGIN``. All from ``screen``."""
@@ -150,9 +181,12 @@ def identify(screen: np.ndarray, cards: list[Card], known: dict[str, list[np.nda
         second = scores[1][0] if len(scores) > 1 else 0.0
         if best >= FLOOR and best - second >= MARGIN:
             found[card] = name
-        elif card.kind == "spell":  # (played the old way: the closest pictures tell why, next time)
-            log.info("A spell card at x=%d isn't told apart: closest %s %.2f, then %s %.2f", card.left,
-                     name, best, scores[1][1] if len(scores) > 1 else "-", second)
+        else:
+            if save_unknown:
+                save_unknown_card(screen, card)
+            if card.kind == "spell":  # (played the old way: the closest pictures tell why, next time)
+                log.info("A spell card at x=%d isn't told apart: closest %s %.2f, then %s %.2f", card.left,
+                         name, best, scores[1][1] if len(scores) > 1 else "-", second)
     return found
 
 

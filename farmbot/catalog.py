@@ -13,7 +13,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from farmbot import imagefile, roles
+from farmbot import imagefile, roles, units
 from farmbot.game import T
 from farmbot.vision import TemplateLibrary
 
@@ -54,6 +54,35 @@ APPRENTICE = "Putting the Builder's Apprentice to work"
 LAB_ASSISTANT = "Putting the Lab Assistant to work"
 TREASURY = "Collecting the Clan Castle treasury"
 ARMY_SHARING = "Sharing and building armies"
+UNIT_CARDS_EACH = "Troop & spell cards (optional)"
+ARMY_CARDS_EACH = "My Army cards (optional)"
+LOOT_BUILDINGS_EACH = "Enemy loot buildings (optional)"
+DEFENSE_BUILDINGS_EACH = "Enemy defenses (optional)"
+
+LOOT_BUILDING_ITEMS = (
+    ("gold_mine", "Gold Mine"),
+    ("elixir_collector", "Elixir Collector"),
+    ("dark_elixir_drill", "Dark Elixir Drill"),
+    ("gold_storage", "Gold Storage"),
+    ("elixir_storage", "Elixir Storage"),
+    ("dark_elixir_storage", "Dark Elixir Storage"),
+)
+DEFENSE_BUILDING_ITEMS = (
+    ("eagle_artillery", "Eagle Artillery"),
+    ("inferno_tower", "Inferno Tower"),
+    ("scattershot", "Scattershot"),
+    ("x_bow", "X-Bow"),
+    ("monolith", "Monolith"),
+    ("town_hall", "Town Hall"),
+)
+HERO_ARMY_ITEMS = (
+    ("barbarian_king", "Barbarian King"),
+    ("archer_queen", "Archer Queen"),
+    ("grand_warden", "Grand Warden"),
+    ("royal_champion", "Royal Champion"),
+    ("minion_prince", "Minion Prince"),
+    ("dragon_duke", "Dragon Duke"),
+)
 
 
 def _ordinary_obstacle_pictures(kind: str, label: str, plural: str) -> tuple[Picture, Picture]:
@@ -500,6 +529,33 @@ PICTURES: list[Picture] = [
     Picture("builder/obstacles/gold", "Builder base gold removal icon",
             "Builder base: select a pond and crop the gold icon beneath its price.",
             "Removing builder base obstacles"),
+    # Enemy loot & defense buildings (per building type, optional; zoomed out battle view).
+    *(Picture(f"buildings/{slug}", f"Enemy {title}",
+              f"An enemy base before a battle, zoomed out (kept in screens/bases): one {title}, just the building. "
+              "Add one or more pictures per level.",
+              LOOT_BUILDINGS_EACH, folder=True)
+      for slug, title in LOOT_BUILDING_ITEMS),
+    *(Picture(f"buildings/{slug}", f"Enemy {title}",
+              f"An enemy base in a battle, zoomed out (kept in screens/bases): one {title}, just the building. "
+              "Add one or more pictures per level.",
+              DEFENSE_BUILDINGS_EACH, folder=True)
+      for slug, title in DEFENSE_BUILDING_ITEMS),
+    # Per-unit battle troop bar cards (templates/cards/units/<slug>/*.png).
+    *(Picture(f"{roles.UNIT_DIR}/{units.slug(u.name)}", f"Battle card: {u.name}",
+              f"Troop bar during a battle: the {u.name} card art below the \"xN\" count and above the level badge. "
+              "Saved under templates/cards/units/ so unit_roles recognizes it.",
+              UNIT_CARDS_EACH, folder=True)
+      for u in units.UNITS),
+    # Per-unit My Army window cards (templates/army/<slug>.png).
+    *(Picture(f"{T.ARMY_CARDS}/{units.slug(u.name)}", f"My Army: {u.name}",
+              f"Battle → Edit Army (My Army): the {u.name} card art (without count, level or housing badge). "
+              "Used for reading and building attack.army.",
+              ARMY_CARDS_EACH)
+      for u in units.UNITS),
+    *(Picture(f"{T.ARMY_CARDS}/{slug}", f"My Army: {title}",
+              f"Battle → Edit Army (My Army) → Select Hero: {title}'s face portrait.",
+              ARMY_CARDS_EACH)
+      for slug, title in HERO_ARMY_ITEMS),
 ]
 BY_NAME = {p.name: p for p in PICTURES}
 

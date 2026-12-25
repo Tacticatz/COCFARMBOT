@@ -2418,7 +2418,10 @@ def loot_front(game: Game, cfg: Config, edges: dict[str, list[Point]], target: L
     screen = game.screen if game.screen is not None else game.refresh()
     _keep_screen(LOOT_SCREENS, screen)  # (to cut loot building pictures from)
     outline = game.deploy_outline or [p for s in usable for p in edges[s]]  # (the whole base)
-    taught = buildings.find(game.vision, screen, T.LOOT_BUILDINGS)
+    taught = list(buildings.find(game.vision, screen, T.LOOT_BUILDINGS))
+    for slug in ("gold_mine", "elixir_collector", "dark_elixir_drill",
+                 "gold_storage", "elixir_storage", "dark_elixir_storage"):
+        taught.extend(buildings.find(game.vision, screen, f"buildings/{slug}"))
     spots = lootspots.find(screen, outline, cfg.zone.exclude, taught)
     width = screen.shape[1]
     found = [at for at, _ in lootspots.heaps(spots, width, target)]
