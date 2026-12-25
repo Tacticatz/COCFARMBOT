@@ -18,6 +18,11 @@ from farmbot.update import STATE, _load, _save, parse_version
 KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
+    "1.15.8": [
+        ("New", "YOLO building detection switch in Settings → App → Advanced",
+         "Turn Use YOLO building detection on or off anytime to compare models/buildings.onnx against classic "
+         "OpenCV template matching without renaming files."),
+    ],
     "1.15.7": [
         ("Improved", "More reliable Build list reading",
          "When a row's name is missed while scrolling the Build list, the bot now settles and retries up to 3 times "

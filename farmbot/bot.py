@@ -290,6 +290,8 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         self.full_villages: set[str] = set()
         # Mode "auto": no boat to sail to the builder base (it isn't repaired yet), so home only.
         self._no_boat = False
+        from farmbot import yolo_buildings
+        yolo_buildings.ENABLED = bool(self.config.bot.use_yolo)
         self._maintenance_since: datetime | None = None  # when this maintenance break was first seen
         # Resting while the Town Hall upgrades: what this round's upgrades found, how many walls went up,
         # the rounds in a row with nothing to spend on, and whether a rest was taken.
@@ -458,6 +460,8 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             self.auto_village = None
             self.full_villages = set()
             self._no_boat = False
+            from farmbot import yolo_buildings
+            yolo_buildings.ENABLED = bool(self.config.bot.use_yolo)
             self._idle_rounds, self._town_hall_rested, self._town_hall_asked = 0, False, None
             self._storage_max_reads = {}
             self._storages_checked = {}

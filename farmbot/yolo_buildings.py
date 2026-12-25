@@ -33,6 +33,7 @@ META_PATH = MODEL_DIR / "buildings.json"
 DEFAULT_IMGSZ = 1024
 DEFAULT_CONF = 0.35
 DEFAULT_IOU = 0.45
+ENABLED = True  # Controlled by config.bot.use_yolo
 
 _LOCK = threading.RLock()
 _STATE: dict[str, object] = {
@@ -51,8 +52,8 @@ def _slug(text: str) -> str:
 
 
 def available(model_path: Path = MODEL_PATH) -> bool:
-    """Whether an ONNX building model file is present."""
-    return model_path.is_file()
+    """Whether YOLO building detection is enabled and an ONNX model file is present."""
+    return ENABLED and model_path.is_file()
 
 
 def _load(model_path: Path = MODEL_PATH, names_path: Path = NAMES_PATH, meta_path: Path = META_PATH) -> bool:

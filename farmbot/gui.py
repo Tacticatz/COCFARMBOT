@@ -10835,6 +10835,10 @@ class FarmbotWindow(FluentWindow):
         self.update_card.hBoxLayout.insertWidget(self.update_card.hBoxLayout.indexOf(self.update_button), news)
         self.switch(updates, "bot.check_updates", FIF.ROBOT, "Look for updates by itself",
                     "Checks GitHub when the window opens, and every hour while it's open.")
+        advanced = tab.add(Group("Advanced"))
+        self.switch(advanced, "bot.use_yolo", FIF.SEARCH, "Use YOLO building detection",
+                    "On: uses models/buildings.onnx together with templates to detect enemy buildings. "
+                    "Off: classic OpenCV template matching only.")
         if self.farm == 1:  # (one page for every farm: the main window's)
             self._web_group(tab)
         tab = page.tab("alerts", "Alerts", "Messages on your phone through Discord or Telegram, or on this PC, so "
