@@ -282,7 +282,8 @@ class YoloTrainerApp:
                 f"yaml_path = Path(r'{workspace / 'dataset' / 'data.yaml'}')\n"
                 "if not yaml_path.is_file():\n"
                 "    names = [m.names[i] for i in sorted(m.names)]\n"
-                "    yaml_path.write_text('path: .\\ntrain: train/images\\nval: train/images\\nnc: ' + str(len(names)) + '\\nnames: ' + json.dumps(names) + '\\n', encoding='utf-8')\n"
+                "    root_posix = yaml_path.parent.resolve().as_posix()\n"
+                "    yaml_path.write_text(f'path: {root_posix}\\ntrain: train/images\\nval: train/images\\nnc: {len(names)}\\nnames: ' + json.dumps(names) + '\\n', encoding='utf-8')\n"
                 "    print(f'[OK] Created {yaml_path}')\n"
             )
             rc = _run_stream([self._py(), "-c", script], self._log)
@@ -322,7 +323,7 @@ class YoloTrainerApp:
                     "exist_ok=True",
                 ],
                 self._log,
-                cwd=workspace,
+                cwd=data_yaml.parent,
             )
             if rc != 0:
                 self._log(f"[ERROR] Training failed (exit {rc}).")
