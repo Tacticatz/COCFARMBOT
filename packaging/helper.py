@@ -40,11 +40,12 @@ def _cocfarm_running() -> bool:
     try:
         out = subprocess.run(
             ["tasklist", "/FI", "IMAGENAME eq COCFARM.exe", "/NH"],
-            capture_output=True, text=True, check=False,
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            check=False,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        ).stdout
+        ).stdout or ""
         return "cocfarm.exe" in out.lower()
-    except OSError:
+    except (OSError, subprocess.SubprocessError):
         return False
 
 
