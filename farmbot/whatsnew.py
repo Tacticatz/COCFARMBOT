@@ -18,6 +18,15 @@ from farmbot.update import STATE, _load, _save, parse_version
 KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
+    "1.15.5": [
+        ("New", "Building learning mode in Settings → Pictures",
+         "Click Latest scouted base (plus Prev / Next) to open saved loot, war and ranked base screenshots from "
+         "screens/loot_bases/ and screens/bases/, draw boxes around buildings, and assign them directly to any "
+         "category on the left."),
+        ("Improved", "Faster multi-box saving",
+         "Optional names now auto-number (crop_1, crop_2, ...) when left blank, and the screenshot stays open so "
+         "you can label multiple buildings in a row."),
+    ],
     "1.15.4": [
         ("New", "Per-unit and building categories in Settings → Pictures",
          "Added individual optional entries for every troop, spell, siege machine, hero (both Battle cards and "

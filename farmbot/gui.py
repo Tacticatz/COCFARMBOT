@@ -10252,8 +10252,8 @@ class FarmbotWindow(FluentWindow):
                                   "the selected unit picture (removing it from the inbox).")
         unknown_button.clicked.connect(self._assign_unknown_card)
         self.variant_name = LineEdit()
-        self.variant_name.setPlaceholderText("name, e.g. gold")
-        self.variant_name.setFixedWidth(160)
+        self.variant_name.setPlaceholderText("optional name (auto if blank)")
+        self.variant_name.setFixedWidth(180)
         self.variant_name.textChanged.connect(lambda _: self._crop_changed())
         self.save_picture_button = PrimaryPushButton(FIF.SAVE, "Save picture")
         self.save_picture_button.clicked.connect(self._save_picture)
@@ -10263,6 +10263,26 @@ class FarmbotWindow(FluentWindow):
             yield
         buttons.addStretch(1)
         right.addLayout(buttons)
+
+        self._base_screens: list[Path] = []
+        self._base_index: int = -1
+        base_row = QHBoxLayout()
+        base_btn = PushButton(FIF.PHOTO, "Latest scouted base")
+        base_btn.setToolTip("Load the newest screenshot from screens/loot_bases/ or screens/bases/ so you can "
+                            "drag boxes around buildings and assign them to categories on the left.")
+        base_btn.clicked.connect(lambda: self._load_scouted_base(0))
+        self.prev_base_button = PushButton(FIF.LEFT_ARROW, "Prev")
+        self.prev_base_button.setEnabled(False)
+        self.prev_base_button.clicked.connect(lambda: self._step_scouted_base(1))
+        self.next_base_button = PushButton(FIF.RIGHT_ARROW, "Next")
+        self.next_base_button.setEnabled(False)
+        self.next_base_button.clicked.connect(lambda: self._step_scouted_base(-1))
+        self.base_label = CaptionLabel("No scouted base loaded")
+        for w in (base_btn, self.prev_base_button, self.next_base_button, self.base_label):
+            base_row.addWidget(w)
+        base_row.addStretch(1)
+        right.addLayout(base_row)
+
         save_row = QHBoxLayout()
         save_row.addWidget(self.variant_name)
         save_row.addWidget(self.save_picture_button)
@@ -10347,14 +10367,12 @@ class FarmbotWindow(FluentWindow):
 
     def _crop_changed(self) -> None:
         crop = self.canvas.crop()
-        picture = self.selected_picture()
-        needs_name = picture.folder and not self.variant_name.text().strip()
-        self.save_picture_button.setEnabled(crop is not None and not needs_name)
+        self.save_picture_button.setEnabled(crop is not None)
         if self.canvas.image is None:
             self.crop_info.setText("")
             return
         if crop is None:
-            self.crop_info.setText("Drag a box around the button's text. Leave out timers, numbers and anything that moves.")
+            self.crop_info.setText("Drag a box around the building, button or card. Leave out timers, numbers and anything that moves.")
             tint(self.crop_info, MUTED)
             return
         r = self.canvas.selection()
@@ -10362,9 +10380,8 @@ class FarmbotWindow(FluentWindow):
         risky = lookalike >= self.config.bot.threshold - 0.05
         self.crop_info.setText(f"Box {r.w}×{r.h} at ({r.x}, {r.y}). "
                                + (f"⚠ Something else on screen looks {lookalike:.0%} similar: crop tighter."
-                                  if risky else f"✓ Unique on this screen (next best {max(lookalike, 0):.0%}).")
-                               + ("  Enter a name first." if needs_name else ""))
-        tint(self.crop_info, WARN if risky or needs_name else GOOD)
+                                  if risky else f"✓ Unique on this screen (next best {max(lookalike, 0):.0%})."))
+        tint(self.crop_info, WARN if risky else GOOD)
 
     def _capture_screen(self) -> None:
         if not self._autosave():
@@ -10446,17 +10463,66 @@ class FarmbotWindow(FluentWindow):
         else:
             self.canvas.set_image(result)
 
+    def _scouted_bases(self) -> list[Path]:
+        """All saved base screenshots (newest first) from loot_bases and war/ranked bases."""
+        files: list[Path] = []
+        for folder in (Path("screens/loot_bases"), Path("screens/bases")):
+            if folder.is_dir():
+                files.extend(p for p in folder.glob("*.png") if p.is_file())
+        return sorted(files, key=lambda p: p.stat().st_mtime, reverse=True)
+
+    def _load_scouted_base(self, index: int = 0) -> None:
+        import cv2
+        from farmbot.game import normalize_screen
+        from farmbot.vision import Vision
+
+        self._base_screens = self._scouted_bases()
+        if not self._base_screens:
+            self._base_index = -1
+            self.prev_base_button.setEnabled(False)
+            self.next_base_button.setEnabled(False)
+            self.base_label.setText("No saved bases yet (scout/attack once first)")
+            notice(InfoBarIcon.INFORMATION, "No scouted bases yet",
+                   "Once the bot scouts a loot, war or ranked base, its screenshot is saved in screens/loot_bases/ "
+                   "or screens/bases/.", duration=5000, parent=self)
+            return
+        index = max(0, min(index, len(self._base_screens) - 1))
+        path = self._base_screens[index]
+        image = cv2.imdecode(np.fromfile(str(path), np.uint8), cv2.IMREAD_COLOR)
+        if image is None:
+            notice(InfoBarIcon.ERROR, "Can't open that screenshot", str(path), duration=4000, parent=self)
+            return
+        self._base_index = index
+        vision = Vision(self.library(), self.config.bot.threshold)
+        self.canvas.set_image(normalize_screen(image, vision, self.config.device.ui_scale))
+        self.prev_base_button.setEnabled(index < len(self._base_screens) - 1)
+        self.next_base_button.setEnabled(index > 0)
+        self.base_label.setText(f"{index + 1}/{len(self._base_screens)} · {path.parent.name}/{path.name}")
+
+    def _step_scouted_base(self, delta: int) -> None:
+        if self._base_screens:
+            self._load_scouted_base(self._base_index + delta)
+
     def _save_picture(self) -> None:
         crop = self.canvas.crop()
         if crop is None:
             return
         picture = self.selected_picture()
+        root = Path(self.config.bot.templates)
+        variant = self.variant_name.text().strip()
+        if picture.folder and not variant:
+            existing = len(self.library().paths(picture.name))
+            variant = f"crop_{existing + 1}"
+            while (root / picture.name / f"{variant}.png").exists():
+                existing += 1
+                variant = f"crop_{existing + 1}"
         try:
-            path = catalog.save_crop(Path(self.config.bot.templates), picture, crop, self.variant_name.text().strip())
+            path = catalog.save_crop(root, picture, crop, variant)
         except OSError as exc:
             notice(InfoBarIcon.ERROR, "Couldn't save", str(exc), duration=4000, parent=self)
             return
-        notice(InfoBarIcon.SUCCESS, "Picture saved", f"{picture.title}: COCFARM uses it from now on.", duration=2500,
+        notice(InfoBarIcon.SUCCESS, "Picture saved",
+               f"{picture.title} ({path.name}): keep drawing boxes on this screenshot to add more.", duration=3000,
                parent=self)
         self.canvas.select(None)
         self._refresh_pictures(keep=picture.name)
