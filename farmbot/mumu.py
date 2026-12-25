@@ -365,7 +365,7 @@ def open_device(cfg: DeviceConfig, run: Runner = _run, sleep: Callable[[float], 
             raise
         except DeviceError as exc:
             last_error = exc
-            now_seen += f", ADB: {str(exc)[:80]}"
+            now_seen += ", ADB error"
         if now_seen != seen:
             log.info("%s starting: %s", install.name, now_seen, extra={"file_only": True})
             seen, seen_since = now_seen, clock()
@@ -399,9 +399,13 @@ def _wait_stopped(install: Install, inst: Instance, run: Runner = _run,
             return inst
         sleep(1)
         inst = next((i for i in instances(install, run) if i.index == inst.index), replace(inst, started=False))
-    if inst.started and inst.pid:
-        log.warning("%s (instance %d) didn't close; ending its process", install.name, inst.index + 1)
-        subprocess.run(["taskkill", "/PID", str(inst.pid), "/T", "/F"], capture_output=True, check=False,
-                       creationflags=NO_WINDOW)
-        sleep(3)
+    if inst.started:
+        if inst.pid:
+            log.warning("%s (instance %d) didn't close; ending its process", install.name, inst.index + 1)
+            subprocess.run(["taskkill", "/PID", str(inst.pid), "/T", "/F"], capture_output=True, check=False,
+                           creationflags=NO_WINDOW)
+            sleep(3)
+        else:
+            log.warning("%s (instance %d) still reports started with no PID", install.name, inst.index + 1)
+            return inst
     return replace(inst, started=False, running=False)

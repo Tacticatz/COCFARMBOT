@@ -464,6 +464,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             self._bb_collected_at = self._since_home_collect = None
             self._collect_at = self._donate_at = None
             self._in_clan = self._next_request = self._treasury_after = self._capital_after = self._ranked_after = self._war_after = None
+            self._request_fails = 0
             self._games_after, self._games_memory, self._games_choose = None, clan_games.Memory(), False
             self._games_going, self._games_quiet, self._games_kept = None, 0, False
             self._games_save = None  # (the other account's file)
@@ -1920,7 +1921,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             if full and self._recheck_storages("home"):
                 full = self.full_storages()  # bigger now (a storage built or upgraded): maybe not full
             full |= self._upgrade_amounts_reached()  # (or holding the amount set to start at)
-            if cfg.upgrade.wake_up or cfg.upgrade.pause_when_idle:
+            if cfg.upgrade.wake_up or cfg.upgrade.pause_when_idle or cfg.upgrade.fill_then_pause:
                 full = {"gold", "elixir", "dark"}  # tried with the loot held: what it covers starts
             if not full:
                 self._why_no_upgrades()
@@ -2051,7 +2052,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         builder_in = advice.builder_free_in(self.village, now.timestamp())
         next_builder = (now + timedelta(seconds=builder_in) + timedelta(minutes=1)) if builder_in is not None else None
         if next_builder is not None and next_builder < done:
-            if builder_in <= 600:
+            if builder_in <= cfg.upgrade.town_hall_min_wait * 60:
                 log.info("Town Hall: another builder is free in %d min (before the Town Hall at %s): staying open",
                          max(1, int(builder_in // 60)), f"{done:%a %H:%M}")
                 return False
@@ -2153,10 +2154,11 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         return self.village is not None and self.village is not before
 
     def _wake_on(self) -> bool:
-        """Upgrades → "Close COCFARM between upgrades" or "Pause when there's
-        nothing left to upgrade" is on, with upgrades on in either village."""
+        """Upgrades → "Close COCFARM between upgrades", "Fill, then close" or
+        "Close the game" is on, with upgrades on in either village."""
         u = self.config.upgrade
-        return bool((u.wake_up or u.pause_when_idle) and (u.enabled or self.config.builder.upgrade))
+        return bool((u.wake_up or u.pause_when_idle or u.fill_then_pause)
+                    and (u.enabled or self.config.builder.upgrade))
 
     def _home_slots_wanted(self) -> dict[str, bool]:
         """The home village's slots its upgrades use ("builders", "lab");
@@ -2277,6 +2279,11 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             return self.playing() != "home"
         if what == "stop":
             self._wake_note("nothing is being upgraded and nothing is left to start: farming on")
+            return self.playing() != "home"
+        if (self.config.upgrade.fill_then_pause and not self.config.upgrade.wake_up
+                and not self.config.upgrade.pause_when_idle and not self._all_full()):
+            self._wake_note("every builder and laboratory is busy, but the storages aren't full yet: farming on to "
+                            "fill them")
             return self.playing() != "home"
         return self._close_or_pause_until(at)
 

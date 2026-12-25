@@ -216,7 +216,9 @@ def check(repo: str, current: str = __version__, *, force: bool = False, state_p
     state_path = state_path or STATE
     state = _load(state_path)
     if state.get("repo") != repo:
-        state = {"repo": repo}
+        kept_keys = ("starting", "started", "skip", "installing", "rolled_back")
+        state = {k: state[k] for k in kept_keys if k in state}
+        state["repo"] = repo
     t = now()
     gap = MIN_GAP if force else CHECK_EVERY
     if t < state.get("wait_until", 0):
@@ -295,6 +297,8 @@ def download(release: Release, folder: Path | None = None, progress: Callable[[i
     zip_path = folder / f"COCFARM-{release.version}.zip"
     if zip_path.exists() and _matches(zip_path, release.size, release.sha256):
         return zip_path
+    if release.size and release.size > MAX_DOWNLOAD:
+        raise UpdateError("That update's download is bigger than allowed, so it won't be used.")
     if release.size and shutil.disk_usage(folder).free < release.size * 4:
         raise UpdateError(f"Not enough free disk space: the update needs about {release.size * 4 // 2**20} MB.")
     return _download(release.download, release.size, release.sha256, zip_path, progress, cancel, opener)
@@ -344,7 +348,7 @@ def _fetch(url: str, size: int, part: Path, progress, cancel, open_, limit: int 
         if have and getattr(response, "status", 200) != 206:  # the server sent the whole file again
             have = 0
         total = size or have + int(_header(dict(response.headers), "Content-Length") or 0)
-        limit = size or limit  # (more than the release says: not this download)
+        limit = min(size, limit) if size else limit  # (never more than the release says or MAX_DOWNLOAD)
         with part.open("ab" if have else "wb") as out:
             done = have
             while not (cancel and cancel.is_set()):
@@ -530,11 +534,17 @@ def unpack(zip_path: Path, folder: Path | None = None) -> Path:
     shutil.rmtree(target, ignore_errors=True)
     try:
         with zipfile.ZipFile(zip_path) as archive:
-            names = archive.namelist()
-            for name in names:
+            infos = archive.infolist()
+            names = [info.filename for info in infos]
+            total = 0
+            for info in infos:
+                name = info.filename
                 parts = Path(name).parts
                 if not parts or parts[0] != "COCFARM" or ".." in parts or Path(name).is_absolute() or ":" in name:
                     raise UpdateError(f"The download has an unexpected file in it ({name}).")
+                total += info.file_size
+                if total > MAX_DOWNLOAD * 6:
+                    raise UpdateError("The download expands to more than allowed; stopping there.")
             if "COCFARM/COCFARM.exe" not in names:
                 raise UpdateError("The download doesn't contain COCFARM.exe.")
             archive.extractall(target)

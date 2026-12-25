@@ -8334,6 +8334,11 @@ class FarmbotWindow(FluentWindow):
         self.switch(helpers, "upgrade.wait_for_town_hall", Glyph.MOON, "Rest while the Town Hall upgrades",
                     "With nothing left to upgrade, closes the game until the Town Hall upgrade is done.")
         yield
+        self.number(helpers, "upgrade.town_hall_min_wait", FIF.STOP_WATCH, "Stay open if a builder finishes in",
+                    "Don't close the game while resting if another builder is free within this time. 0: always close.",
+                    "min")
+        yield
+        self.shown_when("upgrade.wait_for_town_hall", "upgrade.town_hall_min_wait")
         self.switch(helpers, "upgrade.apprentice", FIF.PEOPLE, "Put the Builder's Apprentice to work",
                     "Puts him on the upgrade with the most time left. Nothing is paid.")
         yield
@@ -11777,12 +11782,13 @@ class FarmbotWindow(FluentWindow):
 
     def _when_builders_busy(self, group) -> None:
         """Upgrades: what it does once every builder and laboratory is busy,
-        one choice for the two settings behind it (upgrade.pause_when_idle,
-        upgrade.wake_up)."""
+        one choice for the settings behind it (upgrade.fill_then_pause,
+        upgrade.pause_when_idle, upgrade.wake_up)."""
         w = SegmentedWidget()
-        w.setFixedWidth(3 * 130)
-        busy = bind_segments(w, {"farm": "Keep farming", "pause": "Close the game", "close": "Close COCFARM"})
-        busy.set("farm")  # (neither setting on: the two below only say when they are)
+        w.setFixedWidth(4 * 124)
+        busy = bind_segments(w, {"farm": "Keep farming", "fill": "Fill, then close",
+                                 "pause": "Close the game", "close": "Close COCFARM"})
+        busy.set("farm")  # (no setting on: the three below only say when they are)
 
         def one(value: str) -> Binding:
             def set_(on: Any) -> None:
@@ -11792,6 +11798,7 @@ class FarmbotWindow(FluentWindow):
                     busy.set("farm")
             return Binding(lambda: busy.get() == value, set_, busy.connect, [w])
 
+        self._bind("upgrade.fill_then_pause", one("fill"))
         self._bind("upgrade.pause_when_idle", one("pause"))
         self._bind("upgrade.wake_up", one("close"))
         was = {"close": False}
@@ -11805,12 +11812,14 @@ class FarmbotWindow(FluentWindow):
         busy.connect(chosen)
         busy.after_set(chosen)  # (set by the program too, as the switch it replaces did)
         card = self._card(group, "upgrade.wake_up", FIF.PAUSE, "When every builder is busy",
-                          "Farm on, or close until the first upgrade is done. Needs the village data.", w)
-        card.setToolTip("Keep farming: it farms on. Close the game: until the first upgrade is done. Close "
-                        "COCFARM: the game, the emulator and COCFARM close, and Windows opens them again when the "
-                        f"first upgrade is done (task \"{wakeup.TASK}\"); it farms just until it can pay for the "
-                        "next one. Needs the village data.")
+                          "Farm on, fill storages first, or close until the first upgrade is done. Needs the village data.", w)
+        card.setToolTip("Keep farming: it farms on. Fill, then close: keeps farming until your home storages are "
+                        "full, then closes the game until the first upgrade is done. Close the game: closes until "
+                        "the first upgrade is done. Close COCFARM: the game, the emulator and COCFARM close, and "
+                        f"Windows opens them again when the first upgrade is done (task \"{wakeup.TASK}\"); it farms "
+                        "just until it can pay for the next one. Needs the village data.")
         self.cards["upgrade.pause_when_idle"] = card
+        self.cards["upgrade.fill_then_pause"] = card
 
     def _wake_switched(self, on: bool) -> None:
         """Close between upgrades: on, the emulator is opened by COCFARM (it

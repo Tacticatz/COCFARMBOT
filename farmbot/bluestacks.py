@@ -228,9 +228,11 @@ def is_running(instance: str = "", main: str = "") -> bool:
         found = players()
         if found:
             return any(_shows(shown, instance, main) for _, shown in found)
+    if instance:
+        return False  # the listing failed: an instance's can't be told
     out = subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {PLAYER_EXE}", "/NH"],
                          capture_output=True, text=True, **CONSOLE_TEXT, check=False, creationflags=NO_WINDOW).stdout
-    return PLAYER_EXE.lower() in out.lower() and not instance  # the listing failed: an instance's can't be told
+    return PLAYER_EXE.lower() in out.lower()
 
 
 def stop_player(sleep: Callable[[float], None] = time.sleep, running: Callable[[], bool] | None = None,
@@ -243,8 +245,8 @@ def stop_player(sleep: Callable[[float], None] = time.sleep, running: Callable[[
         except OSError as exc:
             if owned.poll() is None:
                 raise DeviceError(f"Could not close BlueStacks instance {instance!r}: {exc}") from exc
-        instance_running = running
-        running = lambda: owned.poll() is None or (instance_running is not None and instance_running())
+        instance_running = running or (lambda: is_running(instance, main))
+        running = lambda: owned.poll() is None or instance_running()
     elif only_owned:
         return  # close_emulator verifies the instance after the shutdown has settled
     elif instance:

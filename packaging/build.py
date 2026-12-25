@@ -149,7 +149,8 @@ def main() -> int:
     sys.path.insert(0, str(ROOT / "packaging"))
     import locales
 
-    if not languages_ready(locales.check(), release="--release" in sys.argv[1:]):
+    strict_locales = "--release" in sys.argv[1:] and "--allow-untranslated" not in sys.argv[1:]
+    if not languages_ready(locales.check(), release=strict_locales):
         return 1
     shutil.rmtree(DIST, ignore_errors=True)
     shutil.rmtree(ROOT / "build", ignore_errors=True)

@@ -174,8 +174,17 @@ class WindowDevice:
         if w <= 0 or h <= 0:
             raise DeviceError("the BlueStacks window has no size; is it minimised?")
         window_dc = user32.GetDC(hwnd)
+        if not window_dc:
+            raise DeviceError("could not get the BlueStacks window's device context")
         memory_dc = gdi32.CreateCompatibleDC(window_dc)
+        if not memory_dc:
+            user32.ReleaseDC(hwnd, window_dc)
+            raise DeviceError("could not create a compatible device context")
         bitmap = gdi32.CreateCompatibleBitmap(window_dc, w, h)
+        if not bitmap:
+            gdi32.DeleteDC(memory_dc)
+            user32.ReleaseDC(hwnd, window_dc)
+            raise DeviceError("could not create a compatible bitmap")
         old = gdi32.SelectObject(memory_dc, bitmap)
         try:
             if not user32.PrintWindow(hwnd, memory_dc, PW_RENDERFULLCONTENT):
@@ -262,8 +271,10 @@ class WindowDevice:
         else:  # BlueStacks reads the hardware scan code, not just the key code
             scan = user32.MapVirtualKeyW(vk, 0)
             user32.keybd_event(vk, scan, 0, None)
-            time.sleep(0.05)
-            user32.keybd_event(vk, scan, KEYEVENTF_KEYUP, None)
+            try:
+                time.sleep(0.05)
+            finally:
+                user32.keybd_event(vk, scan, KEYEVENTF_KEYUP, None)
 
     def type_text(self, text: str) -> None:
         """Types ``text`` with key presses, BlueStacks in front."""

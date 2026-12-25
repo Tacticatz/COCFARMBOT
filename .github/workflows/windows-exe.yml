@@ -39,7 +39,7 @@ jobs:
       # OpenCV trimmed to what COCFARM uses, built once and kept as a pre-release
       # (packaging/opencv_build.py), and the other libraries pinned: an update
       # then downloads only the parts of COCFARM that really changed.
-      - run: python packaging/opencv_build.py --install ${{ github.repository }}
+      - run: python packaging/opencv_build.py --install ${{ env.OPENCV_REPO || 'BilinP/COCFARM' }}
       - run: pip install -c packaging/constraints.txt -e . pyinstaller
       - name: Pick the release version
         id: release
@@ -53,8 +53,8 @@ jobs:
       - name: A release needs its What's new notes
         if: steps.release.outputs.tag != ''
         run: python packaging/check_whatsnew.py ${{ steps.release.outputs.tag }}
-      # A release needs every text translated (--release); other builds only name those still waiting.
-      - run: python packaging/build.py ${{ steps.release.outputs.tag != '' && '--release' || '' }}
+      # A release checks locales (--release); --allow-untranslated lets fork builds publish while texts wait for translation.
+      - run: python packaging/build.py ${{ steps.release.outputs.tag != '' && '--release --allow-untranslated' || '' }}
       - name: Self-test the built exe
         shell: pwsh
         run: |

@@ -208,13 +208,16 @@ def update(game: Game, button: Rect, package: str | None = None) -> bool:
             log.debug("Store: couldn't close the game before starting it: %s", exc)
         _close_store(device)
         game.wait(3)
-        device.start_app(package)
-        game.screen = None
-        game.wait(5)
-        _wait_loaded(game)
+        try:
+            device.start_app(package)
+            game.screen = None
+            game.wait(5)
+            _wait_loaded(game, package)
+        except Exception as exc:  # noqa: BLE001 - don't mask the original update exception
+            log.debug("Store: couldn't restart the game after update: %s", exc)
 
 
-def _wait_loaded(game) -> None:
+def _wait_loaded(game, package: str = GAME) -> None:
     """The first start after an update unpacks the new content: its loading
     screen can take minutes (an account's: over 3), and a restart in the middle
     starts it again. Waited out until anything known shows."""
@@ -227,7 +230,8 @@ def _wait_loaded(game) -> None:
             # Play Pass", 10 Dec 2026): closed, nothing on it tapped, and the game brought back.
             log.info("The Play Store came back in front of the game: closing it")
             _close_store(game.device)
-            game.device.start_app(GAME if (pkg := getattr(game, "package", None)) in (None, "", STORE) else pkg)
+            pkg = package or getattr(game, "package", None)
+            game.device.start_app(GAME if pkg in (None, "", STORE) else pkg)
             game.screen = None
             game.wait(LOOK)
             continue

@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import tempfile
 import re
 import subprocess
 import sys
@@ -273,9 +274,19 @@ def _write(install: Install, inst: Instance, changes: dict[str, object], run: Ru
     keys = {name: want for name, want in changes.items() if not name.startswith("--")}
     if keys:  # after modify, which rewrites the same file
         path = install.config_file(inst.index)
-        data = json.loads(path.read_text(encoding="utf-8"))
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            data = {}
         data.update(keys)
-        path.write_text(json.dumps(data, indent=4, ensure_ascii=False), encoding="utf-8")
+        fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                fh.write(json.dumps(data, indent=4, ensure_ascii=False))
+            os.replace(tmp_name, path)
+        except OSError:
+            Path(tmp_name).unlink(missing_ok=True)
+            raise
 
 
 def _quit(install: Install, inst: Instance, run: Runner, sleep: Callable[[float], None]) -> bool:

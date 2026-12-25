@@ -9,6 +9,7 @@ from farmbot import human
 from farmbot.tasks import browse, clan, village
 
 log = logging.getLogger("farmbot.bot")  # (its lines keep the name they had in bot.py)
+REQUEST_RETRIES = 3  # consecutive failed troop requests before falling back to request_every_minutes
 
 
 class ClanMixin:
@@ -63,14 +64,27 @@ class ClanMixin:
             # From the army window: the Clan Castle emptied and the request sent in one
             # trip, the chat not opened for it (its timer isn't read there).
             if not clan.request_from_army(self.game, self.config.clan):
-                self._next_request = None  # still on cooldown or failed to open: retry next round
-                return
-            wait = None
+                fails = getattr(self, "_request_fails", 0) + 1
+                if fails < REQUEST_RETRIES:
+                    self._request_fails = fails
+                    self._next_request = None  # retry next round (up to 3 times)
+                    return
+                self._request_fails = 0
+                wait = None  # 3 failures in a row: fall back to request_every_minutes
+            else:
+                self._request_fails = 0
+                wait = None
         else:
             ok, wait = clan.request_troops(self.game, self.config.clan, close=False)
             if not ok and not wait:
-                self._next_request = None  # failed to open/request with no cooldown read: retry next round
-                return
+                fails = getattr(self, "_request_fails", 0) + 1
+                if fails < REQUEST_RETRIES:
+                    self._request_fails = fails
+                    self._next_request = None  # retry next round (up to 3 times)
+                    return
+                self._request_fails = 0  # 3 failures in a row: fall back to request_every_minutes
+            else:
+                self._request_fails = 0
         # Back when the game's cooldown (read off the button) may be over, or
         # after the configured interval when it couldn't be read.
         self._next_request = self.game.clock() + (clan.soonest(wait) if wait
