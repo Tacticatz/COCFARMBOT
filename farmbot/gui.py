@@ -7928,21 +7928,35 @@ class FarmbotWindow(FluentWindow):
 
     def _army_tab(self, page: Page) -> Pieces:
         yours = page.add(Group("Your army"))
-        self.text(yours, "attack.recipe", FIF.PEOPLE, "Army recipe",
-                  "The name of a recipe saved in the game. Empty: uses the army you have now.", 200)
+        self.text(yours, "attack.recipe", FIF.PEOPLE, "Manual: Army recipe (saved in game)",
+                  "1) In CoC: Battle → Edit Army → Saved Recipes → Save. 2) Enter that exact name here. "
+                  "Empty: leaves the current army as it is.", 200)
         yield
-        self._explain("attack.recipe", "One of the game's saved recipes (Battle, Edit Army, Saved Recipes), by its "
-                      "name: the bot makes it your army, and a setup keeps it. Empty: the army is left as it is.")
+        self._explain("attack.recipe", "Manual mode (most reliable): open Battle → Edit Army → Saved Recipes in "
+                      "Clash of Clans, save your army under a name, and type that exact name here. Empty: leaves "
+                      "your current army unchanged.")
+        self.army_link_edit = LineEdit()
+        self.army_link_edit.setPlaceholderText("https://link.clashofclans.com/...action=CopyArmy&army=...")
+        self.army_link_edit.setMinimumWidth(260)
+        open_link = PushButton(FIF.LINK, "Open in game")
+        open_link.setToolTip("Opens a Clash of Clans army share link directly in your emulator so you can tap Save "
+                             "under Saved Recipes (no card images needed).")
+        open_link.clicked.connect(self._open_army_link)
+        self._card(yours, None, FIF.LINK, "Manual helper: Open army share link in game",
+                   "Paste a Clash of Clans CopyArmy link to load it directly in the emulator, then tap Save in "
+                   "Saved Recipes and put the name above.", self.army_link_edit, open_link)
+        yield
         from farmbot import army
 
         if army.ENABLED:  # (off until the next release: no Army card)
             self.read_army_button = PushButton(FIF.SYNC, "Read my army from the game")
-            self.read_army_button.setToolTip("Reads your army from My Army (Battle, Edit Army), so a share code "
-                                             "carries it. Nothing is started: the game must already be open.")
+            self.read_army_button.setToolTip("Reads your army from My Army (Battle, Edit Army) so the bot can build "
+                                             "it automatically and share codes carry it. The game must be open.")
             self.read_army_button.clicked.connect(self._read_my_army)
             clear_army = TransparentPushButton(FIF.DELETE, "Clear")
             clear_army.clicked.connect(self._clear_army)
-            self.army_card = self._card(yours, None, FIF.PEOPLE, "Army", "", self.read_army_button, clear_army)
+            self.army_card = self._card(yours, None, FIF.ROBOT, "Automatic: Bot builds this army", "",
+                                        self.read_army_button, clear_army)
             self._show_army()
         yield
         heroes = MoreCard(FIF.CERTIFICATE, "Hero options", "Abilities, hero walks, the Grand Warden and Revive Spells")
@@ -8623,6 +8637,36 @@ class FarmbotWindow(FluentWindow):
         root = self.library().root
         return army.fit(wanted, have, lambda unit: army_reading.has_picture(unit, root))
 
+    def _open_army_link(self) -> None:
+        """Open a Clash of Clans CopyArmy share link in the running emulator via ADB."""
+        from urllib.parse import parse_qs, urlparse
+
+        url = self.army_link_edit.text().strip()
+        parsed = urlparse(url)
+        qs = parse_qs(parsed.query)
+        if (parsed.scheme != "https" or parsed.hostname not in ("link.clashofclans.com", "www.link.clashofclans.com")
+                or qs.get("action") != ["CopyArmy"] or not qs.get("army")):
+            notice(InfoBarIcon.WARNING, "Invalid army link",
+                   "Paste a valid https://link.clashofclans.com/...action=CopyArmy&army=... link.",
+                   duration=6000, parent=self)
+            return
+
+        def work() -> None:
+            try:
+                device = open_device(self.config.device)
+                device.shell("am", "start", "-a", "android.intent.action.VIEW", "-d", url)
+            except Exception as exc:  # noqa: BLE001
+                msg = str(exc)
+                self.events.put(("call", lambda: notice(
+                    InfoBarIcon.WARNING, "Couldn't open army link", msg, duration=6000, parent=self)))
+                return
+            self.events.put(("call", lambda: notice(
+                InfoBarIcon.SUCCESS, "Army link opened",
+                "Tap Save under Saved Recipes in Clash of Clans, then enter that name above.",
+                duration=6000, parent=self)))
+
+        threading.Thread(target=work, daemon=True, name="open-army-link").start()
+
     def _show_army(self) -> None:
         """The Army card: attack.army as a short list, or what an empty one means."""
         from farmbot import army
@@ -8632,8 +8676,17 @@ class FarmbotWindow(FluentWindow):
             return
         wanted = self.config.attack.army
         summary = army.describe(wanted) if wanted else ""
-        card.contentLabel.setText(f"{summary}\nThe Army recipe above isn't used while an army is set." if summary
-                                  else "None: the army is left as it is (or the recipe above makes it)")
+        if summary:
+            card.contentLabel.setText(
+                f"Active: {summary}\n"
+                "Automatic mode wins over the manual recipe above. If a unit picture is missing or building fails, "
+                "add PNGs in templates/cards/units/<name>/ — or click Clear and use Manual: Army recipe instead."
+            )
+        else:
+            card.contentLabel.setText(
+                "Off (Manual mode active). Click 'Read my army from the game' to let the bot build this army "
+                "automatically (and include it in share codes)."
+            )
         if "attack.recipe" in self.bindings:  # (greyed: an army set wins over it)
             self.bindings["attack.recipe"].enable(not wanted)
         card._fit_soon()

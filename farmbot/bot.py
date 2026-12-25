@@ -1341,7 +1341,9 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         if problems:
             log.warning("Army: the shared army was changed to fit this account: %s", "; ".join(problems), extra=links)
         if not kept:
-            log.warning("Army: nothing of the shared army can be built on this account: My Army is left as it is",
+            log.warning("Army: nothing of the shared army can be built on this account: My Army is left as it is. "
+                        "Manual fallback: save the army in Clash of Clans (Battle → Edit Army → Saved Recipes) and "
+                        "enter its name under Army recipe, or add missing troop PNGs to templates/cards/units/<name>/",
                         extra=links)
             self._army_done, self._army_tries = key, 0
             return False
@@ -1356,7 +1358,9 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             return again
 
         def give_up(why: str, *args, kept_over_restarts: bool = False) -> None:
-            log.warning("Army: " + why + ": the shared army isn't tried again until it changes", *args, extra=links)
+            log.warning("Army: " + why + ": the shared army isn't tried again until it changes. "
+                        "Manual fallback: save the army in CoC (Battle → Edit Army → Saved Recipes), click Clear on "
+                        "the Automatic Army card, and enter the recipe name above.", *args, extra=links)
             if kept_over_restarts and kept_file is not None:  # (a build that failed: a restart or an account switch
                 # doesn't try it again. A window that wouldn't open or a read that broke may pass later: tried after a restart)
                 armydata.save(kept_file, given_up=given_up, today=self._now().date())

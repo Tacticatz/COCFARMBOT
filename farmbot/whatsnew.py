@@ -18,6 +18,14 @@ from farmbot.update import STATE, _load, _save, parse_version
 KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
+    "1.15.3": [
+        ("Improved", "Clearer Manual vs. Automatic Army UI",
+         "Your army now clearly separates Manual (saved recipe in Clash of Clans) and Automatic (bot builds "
+         "attack.army), with step-by-step instructions and clear fallback guidance when images are missing."),
+        ("New", "Open army share links directly in the emulator",
+         "Paste a https://link.clashofclans.com/...action=CopyArmy&army=... link on the Army tab and click "
+         "Open in game to load it in Clash of Clans without needing card images."),
+    ],
     "1.15.2": [
         ("New", "Use all builders once walls are maxed",
          "When the Build list survey confirms no walls are left at your Town Hall and builder limit is on Default, "
