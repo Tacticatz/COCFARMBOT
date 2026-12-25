@@ -1,0 +1,41 @@
+name: yolo-trainer-exe
+
+# Builds standalone COCFARM-YOLO-Trainer.exe (GUI for exporting, auto-labeling,
+# and fine-tuning YOLOv8/v11 models into models/buildings.onnx) and attaches it
+# to the v1.15.6 release (and any new v* tag release).
+
+on:
+  push:
+    paths:
+      - "packaging/yolo_trainer.py"
+      - ".github/workflows/yolo-trainer-exe.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-yolo-trainer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install pyinstaller
+      - name: Build COCFARM-YOLO-Trainer.exe
+        run: >
+          pyinstaller --noconfirm --clean --onefile --windowed
+          --name COCFARM-YOLO-Trainer
+          --icon packaging/cocfarm.ico
+          packaging/yolo_trainer.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: COCFARM-YOLO-Trainer
+          path: dist/COCFARM-YOLO-Trainer.exe
+          retention-days: 30
+      - name: Attach COCFARM-YOLO-Trainer.exe to release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.15.6' }}
+          files: dist/COCFARM-YOLO-Trainer.exe
