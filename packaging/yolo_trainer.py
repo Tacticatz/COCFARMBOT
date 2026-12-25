@@ -16,6 +16,23 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, scrolledtext, ttk
 
+DEFAULT_CLASSES = [
+    "gold_mine",
+    "elixir_collector",
+    "dark_elixir_drill",
+    "gold_storage",
+    "elixir_storage",
+    "dark_elixir_storage",
+    "air_defense",
+    "town_hall",
+    "eagle_artillery",
+    "inferno_tower",
+    "scattershot",
+    "x_bow",
+    "monolith",
+]
+BOX_COLORS = ["#00e676", "#ffab00", "#00b0ff", "#ff4081", "#e040fb", "#ff6e40", "#69f0ae", "#ffd740"]
+
 CREATION_FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
 
 
@@ -107,6 +124,7 @@ class YoloTrainerApp:
             ("1. Install / Check ultralytics", self._install_ultralytics),
             ("2. Export best.pt → models/", self._export_only),
             ("3. Auto-label screenshots", self._auto_label),
+            ("Label images (GUI)", self._open_labeler),
             ("4. Train / Fine-tune + Export", self._train_and_export),
         ):
             btn = ttk.Button(actions, text=text, command=cmd)
@@ -226,6 +244,12 @@ class YoloTrainerApp:
         self._log(f"[WARNING] Could not find {exported} after export.")
         return False
 
+    def _open_labeler(self) -> None:
+        workspace = Path(self.workspace_var.get().strip() or (Path.home() / "coc_yolo"))
+        cocfarm_raw = self.cocfarm_var.get().strip()
+        cocfarm = Path(cocfarm_raw) if cocfarm_raw else None
+        YoloLabelerWindow(self.root, workspace, cocfarm, self._log)
+
     def _export_only(self) -> None:
         cocfarm = self._require_cocfarm()
         pt = self._require_model()
@@ -337,6 +361,290 @@ class YoloTrainerApp:
             self._export_pt(trained_pt, cocfarm, imgsz)
 
         self._run_bg(work)
+
+
+class YoloLabelerWindow(tk.Toplevel):
+    """Built-in YOLO bounding-box labeler for screenshots and auto-labels."""
+
+    def __init__(self, parent: tk.Tk, workspace: Path, cocfarm: Path | None, log_fn) -> None:
+        super().__init__(parent)
+        self.title("COCFARM YOLO Labeler (drag to draw box, right-click box to delete)")
+        self.geometry("1120x740")
+        self.minsize(900, 560)
+        self.workspace = workspace
+        self.dataset_dir = workspace / "dataset"
+        self.img_dir = self.dataset_dir / "train" / "images"
+        self.lbl_dir = self.dataset_dir / "train" / "labels"
+        self.cocfarm = cocfarm
+        self._log = log_fn
+
+        self.img_dir.mkdir(parents=True, exist_ok=True)
+        self.lbl_dir.mkdir(parents=True, exist_ok=True)
+        self._import_from_cocfarm_if_empty()
+
+        self.classes = self._load_classes()
+        self.images = sorted(p for p in self.img_dir.iterdir() if p.suffix.lower() in (".png", ".jpg", ".jpeg"))
+        self.index = 0
+        self.boxes: list[tuple[int, float, float, float, float]] = []  # (cls, cx, cy, w, h) normalized
+        self._photo = None
+        self._img_w = 1
+        self._img_h = 1
+        self._scale = 1.0
+        self._drag_start: tuple[int, int] | None = None
+        self._drag_rect = None
+        self._dirty = False
+
+        self._build_ui()
+        if self.images:
+            self._load_image(0)
+        else:
+            self.status_var.set("No images found. Add PNGs to dataset/train/images/ or select COCFARM folder.")
+
+    def _import_from_cocfarm_if_empty(self) -> None:
+        existing = list(self.img_dir.glob("*.png")) + list(self.img_dir.glob("*.jpg"))
+        if existing or not self.cocfarm:
+            return
+        copied = 0
+        for sub in ("loot_bases", "bases"):
+            src_dir = self.cocfarm / "screens" / sub
+            if not src_dir.is_dir():
+                continue
+            for p in sorted(src_dir.glob("*.png")):
+                dst = self.img_dir / f"{sub}_{p.name}"
+                if not dst.exists():
+                    shutil.copy2(p, dst)
+                    copied += 1
+        if copied:
+            self._log(f"[OK] Imported {copied} screenshot(s) from COCFARM/screens into {self.img_dir}")
+
+    def _load_classes(self) -> list[str]:
+        yaml_path = self.dataset_dir / "data.yaml"
+        if yaml_path.is_file():
+            try:
+                text = yaml_path.read_text(encoding="utf-8", errors="replace")
+                for line in text.splitlines():
+                    stripped = line.strip()
+                    if stripped.startswith("names:") and "[" in stripped:
+                        arr = json.loads(stripped.split("names:", 1)[1].strip())
+                        if isinstance(arr, list) and arr:
+                            return [str(x) for x in arr]
+            except (OSError, json.JSONDecodeError):
+                pass
+        if self.cocfarm and (self.cocfarm / "models" / "buildings.txt").is_file():
+            lines = [ln.strip() for ln in (self.cocfarm / "models" / "buildings.txt").read_text(
+                encoding="utf-8", errors="replace").splitlines() if ln.strip()]
+            if lines:
+                return lines
+        return list(DEFAULT_CLASSES)
+
+    def _save_data_yaml(self) -> None:
+        yaml_path = self.dataset_dir / "data.yaml"
+        root_posix = self.dataset_dir.resolve().as_posix()
+        yaml_path.write_text(
+            f"path: {root_posix}\n"
+            "train: train/images\n"
+            "val: train/images\n"
+            f"nc: {len(self.classes)}\n"
+            f"names: {json.dumps(self.classes)}\n",
+            encoding="utf-8",
+        )
+
+    def _build_ui(self) -> None:
+        top = ttk.Frame(self, padding=6)
+        top.pack(fill="x")
+        ttk.Button(top, text="← Prev (A)", command=lambda: self._step(-1)).pack(side="left", padx=2)
+        ttk.Button(top, text="Next (D) →", command=lambda: self._step(1)).pack(side="left", padx=2)
+        ttk.Button(top, text="Save (Ctrl+S)", command=self._save_current).pack(side="left", padx=8)
+        ttk.Button(top, text="Undo last box (Del)", command=self._delete_last).pack(side="left", padx=2)
+        ttk.Button(top, text="Clear boxes", command=self._clear_boxes).pack(side="left", padx=2)
+        self.status_var = tk.StringVar(value="")
+        ttk.Label(top, textvariable=self.status_var).pack(side="right", padx=8)
+
+        body = ttk.Frame(self)
+        body.pack(fill="both", expand=True, padx=6, pady=(0, 6))
+
+        self.canvas = tk.Canvas(body, bg="#222222", cursor="crosshair")
+        self.canvas.pack(side="left", fill="both", expand=True)
+        self.canvas.bind("<ButtonPress-1>", self._on_down)
+        self.canvas.bind("<B1-Motion>", self._on_move)
+        self.canvas.bind("<ButtonRelease-1>", self._on_up)
+        self.canvas.bind("<Button-3>", self._on_right_click)
+        self.canvas.bind("<Configure>", lambda _: self._redraw())
+
+        side = ttk.LabelFrame(body, text="Classes", padding=6)
+        side.pack(side="right", fill="y", padx=(6, 0))
+        self.class_list = tk.Listbox(side, width=24, exportselection=False)
+        self.class_list.pack(fill="y", expand=True)
+        for cls in self.classes:
+            self.class_list.insert("end", cls)
+        if self.classes:
+            self.class_list.selection_set(0)
+
+        add_row = ttk.Frame(side, padding=(0, 6, 0, 0))
+        add_row.pack(fill="x")
+        self.new_class_var = tk.StringVar()
+        ttk.Entry(add_row, textvariable=self.new_class_var, width=14).pack(side="left", fill="x", expand=True)
+        ttk.Button(add_row, text="+ Add", command=self._add_class).pack(side="left", padx=(4, 0))
+
+        ttk.Label(side, text="Drag: draw box\nRight-click box: delete\nA/D: prev/next", justify="left").pack(
+            anchor="w", pady=(8, 0)
+        )
+
+        self.bind("<KeyPress-a>", lambda _: self._step(-1))
+        self.bind("<KeyPress-d>", lambda _: self._step(1))
+        self.bind("<Control-s>", lambda _: self._save_current())
+        self.bind("<Delete>", lambda _: self._delete_last())
+        self.bind("<BackSpace>", lambda _: self._delete_last())
+
+    def _add_class(self) -> None:
+        name = self.new_class_var.get().strip().lower().replace(" ", "_")
+        if not name or name in self.classes:
+            return
+        self.classes.append(name)
+        self.class_list.insert("end", name)
+        self.class_list.selection_clear(0, "end")
+        self.class_list.selection_set(len(self.classes) - 1)
+        self.new_class_var.set("")
+        self._save_data_yaml()
+
+    def _label_path(self, img_path: Path) -> Path:
+        return (self.lbl_dir / img_path.name).with_suffix(".txt")
+
+    def _load_image(self, index: int) -> None:
+        if not self.images:
+            return
+        self.index = max(0, min(index, len(self.images) - 1))
+        path = self.images[self.index]
+        try:
+            self._photo = tk.PhotoImage(file=str(path))
+            self._img_w = self._photo.width()
+            self._img_h = self._photo.height()
+        except tk.TclError:
+            self._photo = None
+            messagebox.showwarning("Image format", f"Could not display {path.name} (built-in labeler supports PNG).")
+            return
+        self.boxes = []
+        lp = self._label_path(path)
+        if lp.is_file():
+            for line in lp.read_text(encoding="utf-8", errors="replace").splitlines():
+                parts = line.split()
+                if len(parts) == 5:
+                    try:
+                        self.boxes.append((int(parts[0]), float(parts[1]), float(parts[2]), float(parts[3]), float(parts[4])))
+                    except ValueError:
+                        continue
+        self._dirty = False
+        self._redraw()
+        self.status_var.set(f"{self.index + 1}/{len(self.images)} · {path.name} · {len(self.boxes)} box(es)")
+
+    def _redraw(self) -> None:
+        self.canvas.delete("all")
+        if self._photo is None:
+            return
+        cw = max(self.canvas.winfo_width(), 1)
+        ch = max(self.canvas.winfo_height(), 1)
+        self._scale = min(cw / self._img_w, ch / self._img_h, 1.0)
+        # Keep display simple with PhotoImage integer subsample when needed.
+        if self._scale < 0.99:
+            step = max(1, int(round(1.0 / self._scale)))
+            disp = self._photo.subsample(step, step)
+            self._scale = 1.0 / step
+        else:
+            disp = self._photo
+            self._scale = 1.0
+        self._disp_photo = disp
+        self.canvas.create_image(0, 0, anchor="nw", image=disp)
+
+        for cls, cx, cy, bw, bh in self.boxes:
+            x1 = (cx - bw / 2.0) * self._img_w * self._scale
+            y1 = (cy - bh / 2.0) * self._img_h * self._scale
+            x2 = (cx + bw / 2.0) * self._img_w * self._scale
+            y2 = (cy + bh / 2.0) * self._img_h * self._scale
+            color = BOX_COLORS[cls % len(BOX_COLORS)]
+            label = self.classes[cls] if 0 <= cls < len(self.classes) else f"class_{cls}"
+            self.canvas.create_rectangle(x1, y1, x2, y2, outline=color, width=2)
+            self.canvas.create_text(x1 + 3, max(8, y1 - 8), text=label, anchor="w", fill=color, font=("Consolas", 9, "bold"))
+
+    def _selected_class(self) -> int:
+        sel = self.class_list.curselection()
+        return int(sel[0]) if sel else 0
+
+    def _on_down(self, event) -> None:
+        self._drag_start = (event.x, event.y)
+        self._drag_rect = self.canvas.create_rectangle(event.x, event.y, event.x, event.y, outline="#ffffff", width=2)
+
+    def _on_move(self, event) -> None:
+        if self._drag_start and self._drag_rect:
+            self.canvas.coords(self._drag_rect, self._drag_start[0], self._drag_start[1], event.x, event.y)
+
+    def _on_up(self, event) -> None:
+        if not self._drag_start:
+            return
+        x0, y0 = self._drag_start
+        self._drag_start = None
+        if self._drag_rect:
+            self.canvas.delete(self._drag_rect)
+            self._drag_rect = None
+        x1, y1 = min(x0, event.x) / self._scale, min(y0, event.y) / self._scale
+        x2, y2 = max(x0, event.x) / self._scale, max(y0, event.y) / self._scale
+        x1 = max(0.0, min(float(self._img_w), x1))
+        y1 = max(0.0, min(float(self._img_h), y1))
+        x2 = max(0.0, min(float(self._img_w), x2))
+        y2 = max(0.0, min(float(self._img_h), y2))
+        if x2 - x1 < 8 or y2 - y1 < 8:
+            return
+        cx = ((x1 + x2) / 2.0) / self._img_w
+        cy = ((y1 + y2) / 2.0) / self._img_h
+        bw = (x2 - x1) / self._img_w
+        bh = (y2 - y1) / self._img_h
+        self.boxes.append((self._selected_class(), cx, cy, bw, bh))
+        self._dirty = True
+        self._redraw()
+        self.status_var.set(f"{self.index + 1}/{len(self.images)} · {self.images[self.index].name} · {len(self.boxes)} box(es) *")
+
+    def _on_right_click(self, event) -> None:
+        px, py = event.x / self._scale, event.y / self._scale
+        for i in range(len(self.boxes) - 1, -1, -1):
+            _, cx, cy, bw, bh = self.boxes[i]
+            x1, x2 = (cx - bw / 2.0) * self._img_w, (cx + bw / 2.0) * self._img_w
+            y1, y2 = (cy - bh / 2.0) * self._img_h, (cy + bh / 2.0) * self._img_h
+            if x1 <= px <= x2 and y1 <= py <= y2:
+                self.boxes.pop(i)
+                self._dirty = True
+                self._redraw()
+                self.status_var.set(f"{self.index + 1}/{len(self.images)} · {self.images[self.index].name} · {len(self.boxes)} box(es) *")
+                return
+
+    def _delete_last(self) -> None:
+        if self.boxes:
+            self.boxes.pop()
+            self._dirty = True
+            self._redraw()
+
+    def _clear_boxes(self) -> None:
+        if self.boxes:
+            self.boxes.clear()
+            self._dirty = True
+            self._redraw()
+
+    def _save_current(self) -> None:
+        if not self.images:
+            return
+        path = self.images[self.index]
+        lp = self._label_path(path)
+        lines = [f"{cls} {cx:.6f} {cy:.6f} {bw:.6f} {bh:.6f}" for cls, cx, cy, bw, bh in self.boxes]
+        lp.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
+        self._save_data_yaml()
+        self._dirty = False
+        self.status_var.set(f"{self.index + 1}/{len(self.images)} · {path.name} · {len(self.boxes)} box(es) (saved)")
+        self._log(f"[OK] Saved {len(self.boxes)} label(s) for {path.name}")
+
+    def _step(self, delta: int) -> None:
+        if not self.images:
+            return
+        if self._dirty:
+            self._save_current()
+        self._load_image(self.index + delta)
 
 
 def main() -> None:
