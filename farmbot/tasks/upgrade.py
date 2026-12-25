@@ -133,7 +133,7 @@ def builder_kinds(bcfg: BuilderConfig, toward: "bob.Picks | None" = None) -> dic
 def upgrade(game: Game, cfg: Config, read_resources: Reader, full: set[str], last: bool = False,
             hand_over: dict | None = None, locked: dict[str, str] | None = None, total: int = 0,
             report: dict | None = None, survey: Survey | None = None, kinds: list[str] | None = None,
-            walls_after: bool | None = None) -> int:
+            walls_after: bool | None = None, walls_maxed: bool = False) -> int:
     """Spend the home village's ``full`` storages' resources on upgrades.
     ``kinds``: only these kinds of upgrade, of those on (the rest come
     before or after the walls; None: every one on). ``walls_after``: the
@@ -183,7 +183,8 @@ def upgrade(game: Game, cfg: Config, read_resources: Reader, full: set[str], las
     if lab_busy:
         log.info("Upgrades: the laboratory is busy (only the Goblin Researcher, for gems)")
         kinds = [k for k in kinds if k != "research"]
-    uses_builders, free, builders = _home_builders(game, cfg, kinds, hand_over is not None, total, walls_after)
+    uses_builders, free, builders = _home_builders(game, cfg, kinds, hand_over is not None, total, walls_after,
+                                                   walls_maxed=walls_maxed)
     done, handed = 0, False
     lst = HOME if ucfg.town_hall else leaving_town_hall(HOME)
     try:
@@ -240,18 +241,22 @@ def _drop_locked(kinds: list[str], locked: dict[str, str] | None) -> None:
 
 
 def _home_builders(game: Game, cfg: Config, kinds: list[str], handing_over: bool, total: int,
-                   walls_after: bool | None) -> tuple[bool, int | None, int]:
+                   walls_after: bool | None, walls_maxed: bool = False) -> tuple[bool, int | None, int]:
     """(whether ``kinds`` use builders, the free builders read (None: not read), how many of
     them the upgrades may use). The free ones are read for the walls too when ``handing_over``."""
     ucfg = cfg.upgrade
     uses_builders = bool({"hero", "building"} & set(kinds))
     free = free_builders(game) if uses_builders or handing_over else None
+    reserve_walls = (cfg.walls.enabled if walls_after is None else walls_after) and not walls_maxed
     if not uses_builders:
         builders = 0
     elif total:
-        builders = _within(free, total, ucfg.builders)
+        chosen = total if (walls_maxed and ucfg.builders == 0) else ucfg.builders
+        if walls_maxed and ucfg.builders == 0:
+            log.info("Upgrades: no walls left to upgrade at this Town Hall: using all %d builders", total)
+        builders = _within(free, total, chosen)
     else:
-        builders = _spare(free, cfg.walls.enabled if walls_after is None else walls_after)
+        builders = _spare(free, reserve_walls)
     return uses_builders, free, builders
 
 

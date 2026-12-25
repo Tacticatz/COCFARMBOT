@@ -14,7 +14,7 @@ KINDS = ("troop", "spell", "siege", "hero")
 # The army in share codes and on the Army tab (read, built, shared): off until the next
 # release. The code stays; the window doesn't show it, codes don't carry it, the bot
 # doesn't build it (an army already in the settings is left alone).
-ENABLED = False
+ENABLED = True
 
 # Squads and super troops are not in the village export, so they can't be checked.
 _SUPER_EXTRA = ("Sneaky Goblin", "Rocket Balloon", "Inferno Dragon", "Ice Hound")

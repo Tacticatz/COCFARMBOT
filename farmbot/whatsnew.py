@@ -18,6 +18,15 @@ from farmbot.update import STATE, _load, _save, parse_version
 KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
+    "1.15.2": [
+        ("New", "Use all builders once walls are maxed",
+         "When the Build list survey confirms no walls are left at your Town Hall and builder limit is on Default, "
+         "all builders are put to work automatically (resets when your Town Hall upgrades)."),
+        ("New", "Shared army support in War and Ranked",
+         "War and Ranked battles now build and restore attack.army lists automatically, not just saved recipes."),
+        ("Improved", "Army tab and share codes enabled",
+         "Enabled the built-in Army tab, army builder, and army sharing in codes (army.ENABLED = True)."),
+    ],
     "1.16.0": [
         ("New", "Fill your clan's war bases",
          "Wars & raids → Clan wars: on preparation day, COCFARM gives troops to every base on your clan's war map. Pick "

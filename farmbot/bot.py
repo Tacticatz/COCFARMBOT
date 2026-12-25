@@ -1314,9 +1314,14 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         if not wanted:
             self._army_recipe()
             return
+        self._build_shared_army(wanted)
+
+    def _build_shared_army(self, wanted: list[dict[str, int]]) -> bool:
+        """Build ``wanted`` (an ``attack.army`` list) in My Army. Returns True
+        if My Army was changed to it."""
         key = tuple((e["id"], e["count"]) for e in wanted)
         if key == self._army_done:
-            return
+            return False
         links = diag.links(("Army recipe", "attack.recipe"))
         village = self._village_path(self._account)
         kept_file = None if village is None else _army_file(village)
@@ -1325,7 +1330,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             log.info("Army: the shared army was given up on before on this account: not tried again until it "
                      "changes", extra=links)
             self._army_done, self._army_tries = key, 0
-            return
+            return False
         have = armydata.have(village, kept_file) if village is not None else army.Have(None, None)
         root = army_reading.library_root(self.game)
 
@@ -1339,7 +1344,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             log.warning("Army: nothing of the shared army can be built on this account: My Army is left as it is",
                         extra=links)
             self._army_done, self._army_tries = key, 0
-            return
+            return False
 
         def refit(space: dict) -> list:
             """The shared army fitted to the space My Army shows (none may have been seen before)."""
@@ -1371,7 +1376,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         if result is None:
             self._army_tries += 1
             if self._army_tries < ARMY_TRIES:
-                return  # (tried again at the next visit home)
+                return False  # (tried again at the next visit home)
             give_up("My Army couldn't be used %d times", ARMY_TRIES)
         elif result is False:
             give_up("couldn't build it (%s); your own army was put back", army.describe(kept), kept_over_restarts=True)
@@ -1379,6 +1384,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             armydata.save(kept_file, given_up=[], today=self._now().date())
         self._army_done, self._army_tries = key, 0
         self._recipe_done = None  # (My Army holds attack.army now, not a previously applied recipe)
+        return result is True
 
     def _read_my_army(self) -> None:
         """Read my army from the game (Army tab): My Army's units and space
@@ -1968,6 +1974,14 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         log.info("A builder is free in %d min: walls take only from full storages until then", max(1, left // 60))
         return True
 
+    def _walls_maxed(self) -> bool:
+        """Whether the Build list survey for this Town Hall shows no walls left to upgrade."""
+        if self.village is None:
+            return False
+        path = upgradable.path_for(self._village_path(self._account))
+        seen = upgradable.current(path, self.village, "buildings")
+        return seen is not None and "Wall" not in seen.names
+
     def _home_upgrades(self, full: set[str], kinds: list[str], walls_after: bool, handed: dict | None,
                        first: bool = True) -> None:
         """The home village's upgrades of ``kinds`` (see :meth:`_upgrades`),
@@ -1980,7 +1994,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
                                   hand_over=handed if walls_after else None, locked=self.locked(),
                                   total=self.village.builders if self.village else 0, report=report,
                                   survey=self._upgrade_survey() if first else None, kinds=kinds,
-                                  walls_after=walls_after)
+                                  walls_after=walls_after, walls_maxed=self._walls_maxed())
         self._count_started(started)
         if first or self._upgrade_report is None:
             self._upgrade_report = (report, started)

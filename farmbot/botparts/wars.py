@@ -6,7 +6,7 @@ import logging
 from dataclasses import replace
 from datetime import timedelta
 
-from farmbot import diag, instances, playmodes, setups, strategies
+from farmbot import army, diag, instances, playmodes, setups, strategies
 from farmbot.config import Config
 from farmbot.tasks import capital, ranked, recipes, war, war_donate
 
@@ -149,25 +149,32 @@ class WarsMixin:
         return replace(self.config, attack=attack)
 
     def _army_to_make(self, cfg: Config) -> str:
-        """``cfg``'s army recipe, if the army isn't made with it now ("" if not)."""
+        """``cfg``'s army to prepare: ``"army"`` for ``attack.army``, or the
+        recipe name for ``attack.recipe`` (``""`` if already active or none)."""
+        if army.ENABLED and cfg.attack.army:
+            key = tuple((e["id"], e["count"]) for e in cfg.attack.army)
+            return "" if key == self._army_done else "army"
         name = " ".join(cfg.attack.recipe.split())
         return "" if name == self._recipe_done else name
 
     def _fight_army(self, who: str, cfg: Config) -> None:
         """Before war or ranked battles (``who``) fought with ``cfg``: its army
-        recipe made the army, when it has one the army isn't made with now.
-        Farming's own recipe is made again at the next visit home."""
-        name = self._army_to_make(cfg)
-        if not name:
+        (``attack.army`` or ``attack.recipe``) is made active when different.
+        Farming's own army/recipe is made again at the next visit home."""
+        what = self._army_to_make(cfg)
+        if not what:
             return
-        done = recipes.use_recipe(self.game, name)
+        if what == "army":
+            self._build_shared_army(cfg.attack.army)
+            return
+        done = recipes.use_recipe(self.game, what)
         if done is None:
             log.warning("%s: the saved recipes couldn't be looked at: fought with the army there is", who)
             return
         if not done:
-            log.warning("%s: no saved recipe \"%s\" in the game: fought with the army there is", who, name)
+            log.warning("%s: no saved recipe \"%s\" in the game: fought with the army there is", who, what)
             return
-        self._recipe_done = name  # (farming's recipe differs: made again at the next visit home)
+        self._recipe_done = what  # (farming's recipe differs: made again at the next visit home)
         self._army_done = None  # (and if farming uses attack.army, rebuild it on the next visit home)
 
     def war_donations(self) -> None:
