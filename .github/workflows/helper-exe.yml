@@ -1,0 +1,40 @@
+name: helper-exe
+
+# Builds standalone COCFARM-Helper.exe (folder migration GUI tool) and attaches
+# it to the v1.15.0 release (and uploads it as a workflow artifact).
+
+on:
+  push:
+    paths:
+      - "packaging/helper.py"
+      - ".github/workflows/helper-exe.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-helper:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install pyinstaller
+      - name: Build COCFARM-Helper.exe
+        run: >
+          pyinstaller --noconfirm --clean --onefile --windowed
+          --name COCFARM-Helper
+          --icon packaging/cocfarm.ico
+          packaging/helper.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: COCFARM-Helper
+          path: dist/COCFARM-Helper.exe
+          retention-days: 30
+      - name: Attach COCFARM-Helper.exe to v1.15.0 release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: v1.15.0
+          files: dist/COCFARM-Helper.exe
