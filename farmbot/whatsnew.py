@@ -18,6 +18,11 @@ from farmbot.update import STATE, _load, _save, parse_version
 KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
+    "1.15.9": [
+        ("Fixed", "Reverted building detection back to pre-YOLO template matching",
+         "Removed the experimental YOLO ONNX building detector, toggle switch, and trainer workflow, restoring "
+         "pure OpenCV template matching from v1.15.5 while keeping the v1.15.7 Build list retry fix."),
+    ],
     "1.15.8": [
         ("New", "YOLO building detection switch in Settings → App → Advanced",
          "Turn Use YOLO building detection on or off anytime to compare models/buildings.onnx against classic "

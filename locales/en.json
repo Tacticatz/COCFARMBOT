@@ -649,8 +649,6 @@
       "what_s_new": "What's new",
       "look_for_updates_by_itself": "Look for updates by itself",
       "checks_github_when_the_window": "Checks GitHub when the window opens, and every hour while it's open.",
-      "use_yolo_building_detection": "Use YOLO building detection",
-      "on_uses_models_buildings_onnx": "On: uses models/buildings.onnx together with templates to detect enemy buildings. Off: classic OpenCV template matching only.",
       "alerts": "Alerts",
       "messages_on_your_phone_through": "Messages on your phone through Discord or Telegram, or on this PC, so you know what the bot did while you were away. Optional: set up any of them.",
       "discord_webhook": "Discord webhook",

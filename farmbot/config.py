@@ -848,9 +848,6 @@ class BotConfig:
     # Where COCFARM's updates come from (GitHub "owner/name"; "" = never look).
     update_repo: str = "BilinP/COCFARM"
     check_updates: bool = True  # look for a newer COCFARM by itself (at most once an hour)
-    # Use optional models/buildings.onnx YOLO detector alongside OpenCV templates.
-    # Off: classic template-matching logic only.
-    use_yolo: bool = True
 
 
 @dataclass

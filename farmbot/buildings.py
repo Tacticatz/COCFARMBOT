@@ -16,7 +16,6 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from farmbot import yolo_buildings
 from farmbot.geometry import Point
 
 if TYPE_CHECKING:
@@ -33,26 +32,16 @@ APART = 0.6  # matches nearer than this share of the picture's size are the same
 
 
 def find(vision: Vision, screen: np.ndarray, name: str, threshold: float = LIKENESS) -> list[Point]:
-    """Where the building ``name`` (a picture folder or optional YOLO class)
-    stands on ``screen``, one point per building, best match first. [] if
-    none, or no picture/model."""
-    if screen is None:
-        return []
-    slug = name.split("/")[-1]
-    candidates: list[tuple[float, Point, int]] = []
-    if yolo_buildings.available():
-        candidates.extend(yolo_buildings.find(screen, slug))
-    if vision.library.has(name):
-        candidates.extend((match.score, (match.x, match.y), max(match.w, match.h))
-                          for match in vision.find_all(screen, name, threshold))
-    if not candidates:
+    """Where the building ``name`` (a picture folder) stands on ``screen``,
+    one point per building, best match first. [] if none, or no picture."""
+    if screen is None or not vision.library.has(name):
         return []
     found: list[tuple[float, Point, int]] = []
-    for score, point, size in sorted(candidates, key=lambda item: -item[0]):
-        reach = APART * size
-        if all(abs(point[0] - x) > reach or abs(point[1] - y) > reach for _, (x, y), _ in found):
-            found.append((score, point, size))
+    for match in sorted(vision.find_all(screen, name, threshold), key=lambda m: -m.score):
+        reach = APART * max(match.w, match.h)
+        if all(abs(match.x - x) > reach or abs(match.y - y) > reach for _, (x, y), _ in found):
+            found.append((match.score, (match.x, match.y), max(match.w, match.h)))
     if found:
-        log.info("Found %d %s: %s", len(found), slug.replace("_", " "),
+        log.info("Found %d %s: %s", len(found), name.split("/")[-1].replace("_", " "),
                  ", ".join(f"{p}" for _, p, _ in found))
     return [p for _, p, _ in found]
