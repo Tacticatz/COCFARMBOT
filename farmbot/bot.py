@@ -1387,7 +1387,8 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         elif kept_file is not None and "given_up" in armydata.load(kept_file):
             armydata.save(kept_file, given_up=[], today=self._now().date())
         self._army_done, self._army_tries = key, 0
-        self._recipe_done = None  # (My Army holds attack.army now, not a previously applied recipe)
+        if result is True:
+            self._recipe_done = None  # (My Army holds attack.army now, not a previously applied recipe)
         return result is True
 
     def _read_my_army(self) -> None:
@@ -1434,6 +1435,8 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             log.warning("Army: the saved recipes couldn't be looked at %d times: \"%s\" isn't tried again until "
                         "Army recipe changes", RECIPE_TRIES, name, extra=diag.links(("Army recipe", "attack.recipe")))
         self._recipe_done, self._recipe_tries = name, 0
+        if done:
+            self._army_done = None  # (My Army holds this recipe now, not a previously built attack.army)
 
     def _settle_attack(self, after: Loot | None) -> None:
         """Log the last attack once we know what it brought in."""

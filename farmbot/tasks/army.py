@@ -491,6 +491,8 @@ def _edges(area: np.ndarray, top: int, size: int) -> list[int]:
     """Where a card's left edge may be: pixel columns where, down most of
     the cards' height, the picture brightens sharply (a card's dark shadow
     and light frame, drawn over the card before it)."""
+    if size <= 8:
+        return []
     value = cv2.cvtColor(area[top + 4:top + size - 4], cv2.COLOR_BGR2HSV)[..., 2].astype(np.int16)
     if value.shape[1] < 3:
         return []
@@ -558,6 +560,8 @@ def _cards_in(screen: np.ndarray, band: Rect, size_hint: int | None = None) -> l
     if size == 0:
         return []
     columns = np.where(card[top:top + size].mean(axis=0) > CARD_COLUMN)[0]
+    if columns.size == 0:
+        return []
     first, last = int(columns[0]), int(columns[-1])
     lefts = _lefts(_edges(area, top, size), first, last, size)
     out = []

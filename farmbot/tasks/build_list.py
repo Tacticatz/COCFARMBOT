@@ -884,6 +884,9 @@ def to_top(game: Game) -> None:
 def _names_to_the_end(game: Game, lst: BuildList, which: str) -> set[str] | None:
     from farmbot.tasks import row_names
 
+    # Keep Wall rows visible during the survey so a missed "Wall" OCR never falsely
+    # marks walls as maxed.
+    survey_lst = replace(lst, left_out=tuple(t for t in lst.left_out if t != T.WALL_SUGGESTION))
     w, h = game.size
     x, y = w - LIST_SWIPE_X, h - LIST_SWIPE_FROM_BOTTOM
     seen: set[str] = set()
@@ -895,14 +898,22 @@ def _names_to_the_end(game: Game, lst: BuildList, which: str) -> set[str] | None
         for attempt in range(3):
             if attempt > 0:
                 settle_list(game)
-                game.refresh()
             lines = row_names.read(game, lst, which)
             if lines is None:
                 return None
-            found = rows(game, lst.resources, lst)
+            found = rows(game, lst.resources, survey_lst)
             named = row_names.match(found, lines)
             # (A row at the list's top edge may have its name cut off: read on the page before.)
             unread = [r for r in found if named[r] is None and r.y + WALL_ROW_BAND[0] >= LIST_TOP]
+            if unread:
+                green_lines = row_names.read(game, lst, which, green=True)
+                if green_lines:
+                    green_named = row_names.match(unread, green_lines)
+                    for r, name in green_named.items():
+                        if name is not None:
+                            named[r] = name
+                    lines = list(lines) + [(y_pos, n) for y_pos, n in green_lines if n]
+                    unread = [r for r in unread if named[r] is None]
             if not unread:
                 break
         if unread:

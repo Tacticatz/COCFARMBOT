@@ -33,8 +33,9 @@ jobs:
           name: COCFARM-Helper
           path: dist/COCFARM-Helper.exe
           retention-days: 30
-      - name: Attach COCFARM-Helper.exe to v1.15.0 release
+      - name: Attach COCFARM-Helper.exe to release
+        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: v1.15.0
+          tag_name: ${{ github.ref_name }}
           files: dist/COCFARM-Helper.exe

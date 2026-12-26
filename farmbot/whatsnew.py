@@ -18,6 +18,17 @@ from farmbot.update import STATE, _load, _save, parse_version
 KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
+    "1.15.10": [
+        ("Fixed", "Audit bug fixes across Army, Upgrades, Pictures and Updates",
+         "Fixed army/recipe state-sync bugs (including restoring your farming army after War/Ranked), prevented "
+         "false walls-maxed detection and duplicate loot-building counts, fixed empty filter handling in "
+         "Settings → Pictures, added green-name OCR fallback on the Build list survey, stopped mid-battle "
+         "unknown-card spam, cleared the My Army picture cache after saving, and removed the unused army share "
+         "link opener."),
+        ("Fixed", "Safer updater and file handling",
+         "Kept profiles, instances, setups, modes and totals in update.KEEP, ensured the templates directory "
+         "exists before copying, preserved seen release notes when switching repos, and guarded image reads."),
+    ],
     "1.15.9": [
         ("Fixed", "Reverted building detection back to pre-YOLO template matching",
          "Removed the experimental YOLO ONNX building detector, toggle switch, and trainer workflow, restoring "

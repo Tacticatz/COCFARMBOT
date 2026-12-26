@@ -7935,17 +7935,6 @@ class FarmbotWindow(FluentWindow):
         self._explain("attack.recipe", "Manual mode (most reliable): open Battle → Edit Army → Saved Recipes in "
                       "Clash of Clans, save your army under a name, and type that exact name here. Empty: leaves "
                       "your current army unchanged.")
-        self.army_link_edit = LineEdit()
-        self.army_link_edit.setPlaceholderText("https://link.clashofclans.com/...action=CopyArmy&army=...")
-        self.army_link_edit.setMinimumWidth(260)
-        open_link = PushButton(FIF.LINK, "Open in game")
-        open_link.setToolTip("Opens a Clash of Clans army share link directly in your emulator so you can tap Save "
-                             "under Saved Recipes (no card images needed).")
-        open_link.clicked.connect(self._open_army_link)
-        self._card(yours, None, FIF.LINK, "Manual helper: Open army share link in game",
-                   "Paste a Clash of Clans CopyArmy link to load it directly in the emulator, then tap Save in "
-                   "Saved Recipes and put the name above.", self.army_link_edit, open_link)
-        yield
         from farmbot import army
 
         if army.ENABLED:  # (off until the next release: no Army card)
@@ -8637,36 +8626,6 @@ class FarmbotWindow(FluentWindow):
         root = self.library().root
         return army.fit(wanted, have, lambda unit: army_reading.has_picture(unit, root))
 
-    def _open_army_link(self) -> None:
-        """Open a Clash of Clans CopyArmy share link in the running emulator via ADB."""
-        from urllib.parse import parse_qs, urlparse
-
-        url = self.army_link_edit.text().strip()
-        parsed = urlparse(url)
-        qs = parse_qs(parsed.query)
-        if (parsed.scheme != "https" or parsed.hostname not in ("link.clashofclans.com", "www.link.clashofclans.com")
-                or qs.get("action") != ["CopyArmy"] or not qs.get("army")):
-            notice(InfoBarIcon.WARNING, "Invalid army link",
-                   "Paste a valid https://link.clashofclans.com/...action=CopyArmy&army=... link.",
-                   duration=6000, parent=self)
-            return
-
-        def work() -> None:
-            try:
-                device = open_device(self.config.device)
-                device.shell("am", "start", "-a", "android.intent.action.VIEW", "-d", url)
-            except Exception as exc:  # noqa: BLE001
-                msg = str(exc)
-                self.events.put(("call", lambda: notice(
-                    InfoBarIcon.WARNING, "Couldn't open army link", msg, duration=6000, parent=self)))
-                return
-            self.events.put(("call", lambda: notice(
-                InfoBarIcon.SUCCESS, "Army link opened",
-                "Tap Save under Saved Recipes in Clash of Clans, then enter that name above.",
-                duration=6000, parent=self)))
-
-        threading.Thread(target=work, daemon=True, name="open-army-link").start()
-
     def _show_army(self) -> None:
         """The Army card: attack.army as a short list, or what an empty one means."""
         from farmbot import army
@@ -8753,7 +8712,12 @@ class FarmbotWindow(FluentWindow):
         it is (the emulator and the game must be open on the village, on this
         profile's account: nothing is started, set up or closed)."""
         profile = self.config.profiles.active or ""
-        path = self.army_file(profile or None)
+        try:
+            path = self.army_file(profile or None)
+        except Exception:  # no farm folder yet
+            notice(InfoBarIcon.WARNING, "Army", "No farm folder yet: start the bot once first.", duration=5000,
+                   parent=self)
+            return
         if self._running():
             self.read_army.add(profile)
             self._army_asked.add(path)
@@ -10247,10 +10211,10 @@ class FarmbotWindow(FluentWindow):
         self.capture_button.clicked.connect(self._capture_screen)
         open_button = PushButton(FIF.FOLDER, "Open image…")
         open_button.clicked.connect(self._open_screen)
-        unknown_button = PushButton(FIF.SEARCH, "Assign unknown card…")
-        unknown_button.setToolTip("Pick an auto-captured card from screens/unknown_cards/ and save it directly into "
-                                  "the selected unit picture (removing it from the inbox).")
-        unknown_button.clicked.connect(self._assign_unknown_card)
+        self.unknown_button = PushButton(FIF.SEARCH, "Assign unknown card…")
+        self.unknown_button.setToolTip("Pick an auto-captured card from screens/unknown_cards/ and save it directly into "
+                                       "the selected unit picture (removing it from the inbox).")
+        self.unknown_button.clicked.connect(self._assign_unknown_card)
         self.variant_name = LineEdit()
         self.variant_name.setPlaceholderText("optional name (auto if blank)")
         self.variant_name.setFixedWidth(180)
@@ -10258,7 +10222,7 @@ class FarmbotWindow(FluentWindow):
         self.save_picture_button = PrimaryPushButton(FIF.SAVE, "Save picture")
         self.save_picture_button.clicked.connect(self._save_picture)
         # Two rows, so the panel fits beside the list at the window's smallest.
-        for w in (self.capture_button, open_button, unknown_button):
+        for w in (self.capture_button, open_button, self.unknown_button):
             buttons.addWidget(w)
             yield
         buttons.addStretch(1)
@@ -10322,6 +10286,7 @@ class FarmbotWindow(FluentWindow):
             self.picture_list.addItem(item)
         if not shown:
             self.picture_list.blockSignals(False)
+            self._picture_selected()
             return
         if keep and any(p.name == keep for p in shown):
             row = next(i for i, p in enumerate(shown) if p.name == keep)
@@ -10332,12 +10297,22 @@ class FarmbotWindow(FluentWindow):
         self.picture_list.setCurrentRow(row)
         self._picture_selected()
 
-    def selected_picture(self) -> catalog.Picture:
+    def selected_picture(self) -> catalog.Picture | None:
         item = self.picture_list.currentItem()
-        return catalog.BY_NAME[item.data(Qt.UserRole)] if item else catalog.PICTURES[0]
+        return catalog.BY_NAME[item.data(Qt.UserRole)] if item else None
 
     def _picture_selected(self) -> None:
         picture = self.selected_picture()
+        if picture is None:
+            self.picture_title.setText("No pictures match this filter")
+            self.picture_where.setText("Choose another category above.")
+            self.picture_preview.clear()
+            self.picture_status.setText("")
+            self.variant_name.setVisible(False)
+            self.save_picture_button.setEnabled(False)
+            self.unknown_button.setEnabled(False)
+            return
+        self.unknown_button.setEnabled(True)
         library = self.library()
         self.picture_title.setText(picture.title + ("  · required" if picture.required else ""))
         self.picture_where.setText(f"{picture.where}\nNeeded for: {picture.feature}.")
@@ -10411,7 +10386,11 @@ class FarmbotWindow(FluentWindow):
         into the currently selected picture entry."""
         import cv2
         from farmbot import roles
+        from farmbot.tasks import army as army_task
 
+        picture = self.selected_picture()
+        if picture is None:
+            return
         folder = roles.UNKNOWN_DIR
         folder.mkdir(parents=True, exist_ok=True)
         path, _ = QFileDialog.getOpenFileName(
@@ -10419,11 +10398,14 @@ class FarmbotWindow(FluentWindow):
         )
         if not path:
             return
-        image = cv2.imdecode(np.fromfile(path, np.uint8), cv2.IMREAD_COLOR)
+        try:
+            image = cv2.imdecode(np.fromfile(path, np.uint8), cv2.IMREAD_COLOR)
+        except OSError as exc:
+            notice(InfoBarIcon.ERROR, "Can't open that file", str(exc), duration=4000, parent=self)
+            return
         if image is None:
             notice(InfoBarIcon.ERROR, "Can't open that file", path, duration=4000, parent=self)
             return
-        picture = self.selected_picture()
         variant = self.variant_name.text().strip() or Path(path).stem
         root = Path(self.config.bot.templates)
         try:
@@ -10431,6 +10413,7 @@ class FarmbotWindow(FluentWindow):
         except OSError as exc:
             notice(InfoBarIcon.ERROR, "Couldn't save picture", str(exc), duration=5000, parent=self)
             return
+        army_task._pictures.cache_clear()
         try:
             Path(path).unlink(missing_ok=True)
         except OSError:
@@ -10465,11 +10448,18 @@ class FarmbotWindow(FluentWindow):
 
     def _scouted_bases(self) -> list[Path]:
         """All saved base screenshots (newest first) from loot_bases and war/ranked bases."""
-        files: list[Path] = []
+        items: list[tuple[float, Path]] = []
         for folder in (Path("screens/loot_bases"), Path("screens/bases")):
-            if folder.is_dir():
-                files.extend(p for p in folder.glob("*.png") if p.is_file())
-        return sorted(files, key=lambda p: p.stat().st_mtime, reverse=True)
+            if not folder.is_dir():
+                continue
+            for p in folder.glob("*.png"):
+                try:
+                    if p.is_file():
+                        items.append((p.stat().st_mtime, p))
+                except OSError:
+                    continue
+        items.sort(key=lambda pair: pair[0], reverse=True)
+        return [p for _, p in items]
 
     def _load_scouted_base(self, index: int = 0) -> None:
         import cv2
@@ -10488,7 +10478,11 @@ class FarmbotWindow(FluentWindow):
             return
         index = max(0, min(index, len(self._base_screens) - 1))
         path = self._base_screens[index]
-        image = cv2.imdecode(np.fromfile(str(path), np.uint8), cv2.IMREAD_COLOR)
+        try:
+            image = cv2.imdecode(np.fromfile(str(path), np.uint8), cv2.IMREAD_COLOR)
+        except OSError as exc:
+            notice(InfoBarIcon.ERROR, "Can't open that screenshot", str(exc), duration=4000, parent=self)
+            return
         if image is None:
             notice(InfoBarIcon.ERROR, "Can't open that screenshot", str(path), duration=4000, parent=self)
             return
@@ -10504,10 +10498,12 @@ class FarmbotWindow(FluentWindow):
             self._load_scouted_base(self._base_index + delta)
 
     def _save_picture(self) -> None:
+        from farmbot.tasks import army as army_task
+
         crop = self.canvas.crop()
-        if crop is None:
-            return
         picture = self.selected_picture()
+        if crop is None or picture is None:
+            return
         root = Path(self.config.bot.templates)
         variant = self.variant_name.text().strip()
         if picture.folder and not variant:
@@ -10521,6 +10517,7 @@ class FarmbotWindow(FluentWindow):
         except OSError as exc:
             notice(InfoBarIcon.ERROR, "Couldn't save", str(exc), duration=4000, parent=self)
             return
+        army_task._pictures.cache_clear()
         notice(InfoBarIcon.SUCCESS, "Picture saved",
                f"{picture.title} ({path.name}): keep drawing boxes on this screenshot to add more.", duration=3000,
                parent=self)

@@ -72,13 +72,20 @@ class WarsMixin:
         self._ranked_after = now + RANKED_LOOK
         self.game.ledger.begin("home", "battle")
         cfg = self._fight_config("Ranked", self.config.ranked.strategy)
-        made = ranked.attacks(self.game, cfg, prepare=(lambda: self._fight_army("Ranked", cfg))
-                              if self._army_to_make(cfg) else None)
+        swapped = False
+
+        def _prepare_ranked() -> None:
+            nonlocal swapped
+            swapped = self._fight_army("Ranked", cfg)
+
+        made = ranked.attacks(self.game, cfg, prepare=_prepare_ranked if self._army_to_make(cfg) else None)
         self.session["ranked"] += made
         if made:
             log.info("Ranked: %d attack(s) made", made)
             # Back home the village is shown at its default zoom, and the army is spent.
             self.game.zoom_out()
+        if swapped:
+            self._extra(self._army)
 
     def _war_config(self) -> Config:
         return self._fight_config("War", self.config.war.strategy)
@@ -157,25 +164,25 @@ class WarsMixin:
         name = " ".join(cfg.attack.recipe.split())
         return "" if name == self._recipe_done else name
 
-    def _fight_army(self, who: str, cfg: Config) -> None:
+    def _fight_army(self, who: str, cfg: Config) -> bool:
         """Before war or ranked battles (``who``) fought with ``cfg``: its army
         (``attack.army`` or ``attack.recipe``) is made active when different.
-        Farming's own army/recipe is made again at the next visit home."""
+        Returns True if My Army was changed."""
         what = self._army_to_make(cfg)
         if not what:
-            return
+            return False
         if what == "army":
-            self._build_shared_army(cfg.attack.army)
-            return
+            return self._build_shared_army(cfg.attack.army)
         done = recipes.use_recipe(self.game, what)
         if done is None:
             log.warning("%s: the saved recipes couldn't be looked at: fought with the army there is", who)
-            return
+            return False
         if not done:
             log.warning("%s: no saved recipe \"%s\" in the game: fought with the army there is", who, what)
-            return
+            return False
         self._recipe_done = what  # (farming's recipe differs: made again at the next visit home)
         self._army_done = None  # (and if farming uses attack.army, rebuild it on the next visit home)
+        return True
 
     def war_donations(self) -> None:
         """"Fill your clan's war bases": on preparation day, every base gets
@@ -231,11 +238,14 @@ class WarsMixin:
         self._war_after = now + WAR_LOOK
         self.game.ledger.begin("home", "battle")
         cfg = self._war_config()
+        swapped = False
         if self._army_to_make(cfg) and war.attacks_to_make(self.game):
-            self._fight_army("War", cfg)
+            swapped = self._fight_army("War", cfg)
         made = war.attacks(self.game, cfg)
         self.session["war"] += made
         if made:
             log.info("War: %d attack(s) made", made)
         # Back home the village is shown at its default zoom.
         self.game.zoom_out()
+        if swapped:
+            self._extra(self._army)

@@ -1425,7 +1425,7 @@ def refind_card(game: Game, cfg: Config, spell: LaterSpell, scroll: bool = True)
             # Where it was, the bar not moved since: a card that's still selected after one of its spells
             # (a white frame, raised) isn't found by its frame (7 Dec: BOB's second Heal never went).
             cards.append(spell.card)
-        found = roles.identify(screen, cards, known)
+        found = roles.identify(screen, cards, known, save_unknown=False)
         return next((c for c in cards if found.get(c) == spell.name), None)
 
     card = look()
@@ -2418,10 +2418,19 @@ def loot_front(game: Game, cfg: Config, edges: dict[str, list[Point]], target: L
     screen = game.screen if game.screen is not None else game.refresh()
     _keep_screen(LOOT_SCREENS, screen)  # (to cut loot building pictures from)
     outline = game.deploy_outline or [p for s in usable for p in edges[s]]  # (the whole base)
-    taught = list(buildings.find(game.vision, screen, T.LOOT_BUILDINGS))
-    for slug in ("gold_mine", "elixir_collector", "dark_elixir_drill",
-                 "gold_storage", "elixir_storage", "dark_elixir_storage"):
-        taught.extend(buildings.find(game.vision, screen, f"buildings/{slug}"))
+    taught: list[Point] = []
+    for folder in (
+        T.LOOT_BUILDINGS,
+        "buildings/gold_mine",
+        "buildings/elixir_collector",
+        "buildings/dark_elixir_drill",
+        "buildings/gold_storage",
+        "buildings/elixir_storage",
+        "buildings/dark_elixir_storage",
+    ):
+        for pt in buildings.find(game.vision, screen, folder):
+            if all(abs(pt[0] - x) > 36 or abs(pt[1] - y) > 36 for x, y in taught):
+                taught.append(pt)
     spots = lootspots.find(screen, outline, cfg.zone.exclude, taught)
     width = screen.shape[1]
     found = [at for at, _ in lootspots.heaps(spots, width, target)]

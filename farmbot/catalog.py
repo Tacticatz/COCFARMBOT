@@ -584,7 +584,8 @@ def lookalike_score(screen: np.ndarray, crop: np.ndarray) -> float:
     scores = cv2.matchTemplate(screen, crop, cv2.TM_CCOEFF_NORMED)
     _, _, _, (bx, by) = cv2.minMaxLoc(scores)
     scores[max(0, by - h // 2):by + h // 2 + 1, max(0, bx - w // 2):bx + w // 2 + 1] = -1
-    return float(scores.max())
+    best = float(scores.max())
+    return 0.0 if best < -0.9 else best
 
 
 def save_crop(root: Path, picture: Picture, crop: np.ndarray, variant: str = "") -> Path:

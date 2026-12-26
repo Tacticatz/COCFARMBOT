@@ -247,12 +247,14 @@ def _home_builders(game: Game, cfg: Config, kinds: list[str], handing_over: bool
     ucfg = cfg.upgrade
     uses_builders = bool({"hero", "building"} & set(kinds))
     free = free_builders(game) if uses_builders or handing_over else None
-    reserve_walls = (cfg.walls.enabled if walls_after is None else walls_after) and not walls_maxed
+    walls_on = cfg.walls.enabled if walls_after is None else walls_after
+    reserve_walls = walls_on and not walls_maxed
     if not uses_builders:
         builders = 0
     elif total:
-        chosen = total if (walls_maxed and ucfg.builders == 0) else ucfg.builders
-        if walls_maxed and ucfg.builders == 0:
+        use_all = walls_on and walls_maxed and ucfg.builders == 0
+        chosen = total if use_all else ucfg.builders
+        if use_all:
             log.info("Upgrades: no walls left to upgrade at this Town Hall: using all %d builders", total)
         builders = _within(free, total, chosen)
     else:

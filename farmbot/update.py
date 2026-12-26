@@ -60,7 +60,8 @@ WORK = Path("_update")
 EXE = "COCFARM.exe"
 CHUNK = 1 << 20
 # Never moved or replaced by an update, whatever a release contains.
-KEEP = {"farmbot.toml", "attacks.csv", "screens", "logs", "farmbot.log", "update.json", "onboarding.json",
+KEEP = {"farmbot.toml", "attacks.csv", "attacks-totals.json", "attack_setups.json", "modes.json",
+        "profiles", "instances", "screens", "logs", "farmbot.log", "update.json", "onboarding.json",
         "_update", "templates", "settings-backup", "settings-broken"}
 REPO_RE = re.compile(r"[\w.-]+/[\w.-]+")  # "owner/name": interpolated into api.github.com URLs
 SHA256_RE = re.compile(r"[0-9a-f]{64}")  # a release's checksum, or the download is not trusted
@@ -216,7 +217,7 @@ def check(repo: str, current: str = __version__, *, force: bool = False, state_p
     state_path = state_path or STATE
     state = _load(state_path)
     if state.get("repo") != repo:
-        kept_keys = ("starting", "started", "skip", "installing", "rolled_back")
+        kept_keys = ("starting", "started", "skip", "installing", "rolled_back", "seen")
         state = {k: state[k] for k in kept_keys if k in state}
         state["repo"] = repo
     t = now()
@@ -239,10 +240,10 @@ def check(repo: str, current: str = __version__, *, force: bool = False, state_p
         if status == 200:
             try:
                 state["latest"] = asdict(_release(json.loads(body), repo))
+                state["etag"] = _header(answer, "ETag")
+                state["checked"] = t
             except (ValueError, TypeError, AttributeError) as exc:
                 log.debug("Odd answer from GitHub: %s", exc)
-            state["etag"] = _header(answer, "ETag")
-            state["checked"] = t
         elif status == 304:  # nothing new, and free
             state["checked"] = t
         elif status in (403, 429):
@@ -587,7 +588,11 @@ try {
     }
     # Shipped pictures are refreshed; pictures you added stay.
     $pictures = Join-Path $New "templates"
-    if (Test-Path $pictures) { Copy-Item (Join-Path $pictures "*") (Join-Path $App "templates") -Recurse -Force }
+    if (Test-Path $pictures) {
+        $dst = Join-Path $App "templates"
+        New-Item -ItemType Directory -Force $dst | Out-Null
+        Copy-Item (Join-Path $pictures "*") $dst -Recurse -Force
+    }
     Say "Updated"
     $swapped = $true
 } catch {
