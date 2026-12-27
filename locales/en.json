@@ -720,7 +720,6 @@
       "town_hall_th_locked_then": "Town Hall {th}: {locked}. {then}",
       "saved": "✓ Saved",
       "when_every_builder_is_busy": "When every builder is busy",
-      "farm_on_or_close_until": "Farm on, or close until the first upgrade is done. Needs the village data.",
       "resume": "Resume",
       "carry_on_farming_f5": "Carry on farming (F5)",
       "pause_once_the_current_action": "Pause once the current action is done (Esc)",
@@ -1641,7 +1640,9 @@
       "0_only_bases_nobody_took": "0: only bases nobody took a star from yet. 1 or 2: bases with that many stars or fewer may be attacked again. 3: any base. In the last 3 hours the bot plays before the war ends, any base with fewer than 3 stars is attacked if there's no other."
     },
     "status_mixin": {
-      "keep_farming_it_farms_on": "Keep farming: it farms on. Close the game: until the first upgrade is done. Close COCFARM: the game, the emulator and COCFARM close, and Windows opens them again when the first upgrade is done (task \"{TASK}\"); it farms just until it can pay for the next one. Needs the village data. With war attacks on, both also come back when battle day begins, and for the war's last hours if you have attacks left."
+      "farm_on_fill_storages_first": "Farm on, fill storages first, or close until the first upgrade is done. Needs the village data.",
+      "keep_farming_it_farms_on_2": "Keep farming: it farms on. Fill, then close: keeps farming until your home storages are full, then closes the game until the first upgrade is done. Close the game: closes until the first upgrade is done. Close COCFARM: the game, the emulator and COCFARM close, and Windows opens them again when the first upgrade is done (task \"{TASK}\"); it farms just until it can pay for the next one. Needs the village data. With war attacks on, these also come back when battle day begins, and for the war's last hours if you have attacks left.",
+      "fill_then_close": "Fill, then close"
     },
     "checks_mixin": {
       "cocfarm_couldn_t_save_your": "COCFARM couldn't save your settings. Close any program that has its files open, and make sure the disk isn't full, then check again.",
