@@ -169,7 +169,7 @@ def quake_front(edges: dict[str, list[Point]], troop_edges: dict[str, list[Point
     return entry, {**troop_edges, **{s: lootspots.front(troop_edges[s], at, width) for s in entry}}
 
 
-RIM_REACH = 0.45  # league spells: this share of the way from the base's centre out to its deploy diamond (the outer buildings)
+RIM_REACH = 0.40  # league spells: this share of the way from the base's centre out to its deploy diamond (the outer buildings)
 RIM_ISO = 0.75  # the map's diamond: its half-height at most this share of its half-width
 SIDE_ROW = 4  # Totems along fewer sides: more than this on a side go in two rows...
 SIDE_STAGGER = 0.2  # ...every other one this share of the reach nearer the middle
@@ -300,8 +300,8 @@ def rage_after(game: Game, card: Card, count: int | None, start: float, edges: d
 
 
 HEAL_GAP = 7.0  # a Heal card's spells one at a time: s between one and the next (a Heal lasts about that long)
-HEAL_STEP = 0.1  # ...each this much further in than the last, following the troops in
-HEAL_DEEPEST = 0.85
+HEAL_STEP = 0.06  # ...each this much further in than the last, staying with the troops instead of running ahead
+HEAL_DEEPEST = 0.65
 
 
 def heal_plan(count: int | None, start: float, edges: dict[str, list[Point]], center: Point | None,
@@ -347,6 +347,8 @@ def role_spot(role: str, focus: list[str] | None, troop_edges: dict[str, list[Po
             return plan.push_spot(troop_edges, center, sides, min(depth, 0.9 if role == roles.FREEZE else 0.95))
         return center or base_center(edges)
     if focus:
+        if role == roles.HEAL:
+            return plan.push_spot(troop_edges, center, sides, min(cfg.attack.star_spell_depth, HEAL_DEEPEST))
         return plan.push_spot(troop_edges, center, sides, min(cfg.attack.star_spell_depth + roles.DEEPER, 0.9))
     return None
 

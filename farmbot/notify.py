@@ -366,7 +366,7 @@ class Notifier:
     @property
     def configured(self) -> bool:
         """Whether any way to send is set up (Discord, Telegram, the desktop)."""
-        return bool(self.cfg.discord_webhook or self._uses_telegram or self.cfg.desktop)
+        return bool(self.cfg.discord_webhook.strip() or self._uses_telegram or self.cfg.desktop)
 
     def send(self, title: str, text: str = "", event: str = "", kind: str = "info",
              attacks: int | None = None, loot: Loot | None = None, fields: list[tuple[str, str]] = ()) -> None:
@@ -391,9 +391,10 @@ class Notifier:
         trouble never stops the bot: it's only logged."""
         files, sent = files or {}, {}
         text = plain(payload, list(extra)) if self._uses_telegram or self.cfg.desktop else ("", "")
+        webhook = self.cfg.discord_webhook.strip()
         channels = (
-            ("Discord", "Discord message not sent", self.cfg.discord_webhook,
-             lambda: self._post(self.cfg.discord_webhook, payload, files)),
+            ("Discord", "Discord message not sent", webhook,
+             lambda: self._post(webhook, payload, files)),
             ("Telegram", "Telegram message not sent", self._uses_telegram,
              lambda: self._telegram(self.cfg.telegram_token, self.cfg.telegram_chat_id, *text, files.get(LOOT_NAME))),
             ("Windows", "Windows notification not shown", self.cfg.desktop, lambda: self._desktop(*text)),

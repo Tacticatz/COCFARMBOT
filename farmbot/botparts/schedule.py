@@ -17,9 +17,11 @@ def closed_reason(config, now: datetime) -> str | None:
     an hour that isn't one of its playing hours), or None. Needs only the
     farm's settings, so it can be asked before its emulator is opened."""
     sched = config.schedule
+    if not sched.enabled:
+        return None
     if human.day_off(str(instances.resolve(config, "farm").parent), now.date(), sched.day_off_every):
         return "a day off today (plays again tomorrow)"
-    if not sched.enabled or now.hour in sched.active_hours:
+    if now.hour in sched.active_hours:
         return None
     upcoming = next(((now.hour + i) % 24 for i in range(1, 25) if (now.hour + i) % 24 in sched.active_hours), None)
     return "outside active hours" + (f" (resumes {upcoming:02d}:00)" if upcoming is not None else "")
@@ -88,9 +90,13 @@ class ScheduleMixin:
             log.info("Playing hours today: starting %d min into the hour, stopping %d min before it ends",
                      late, early)
         _, late, early = self._edges
-        if (now.hour - 1) % 24 not in hours and now.minute < late:
+        starts = (now.hour - 1) % 24 not in hours
+        ends = (now.hour + 1) % 24 not in hours
+        if starts and ends and late >= 60 - early:
+            return None
+        if starts and now.minute < late:
             return f"playing hours start at {now.hour:02d}:{late:02d} today"
-        if (now.hour + 1) % 24 not in hours and now.minute >= 60 - early:
+        if ends and now.minute >= 60 - early:
             return f"playing hours ended at {now.hour:02d}:{60 - early:02d} today"
         return None
 

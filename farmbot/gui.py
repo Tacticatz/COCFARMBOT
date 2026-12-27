@@ -1400,11 +1400,11 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
         for i, name in enumerate(PAGES, start=1):
             QShortcut(QKeySequence(f"Ctrl+{i}"), self, activated=lambda n=name: self.show_page(n))
         qconfig.themeChanged.connect(self._theme_signal)
+        self._by_keys = False  # the keyboard was last used to move about, not the mouse
+        self._ring: FocusRing | None = None
         if farm == 1:  # one filter for every farm's window: each event passes through all of them
             QApplication.instance().installEventFilter(self)  # Enter presses the focused button
             self._app_filter = True
-            self._by_keys = False  # the keyboard was last used to move about, not the mouse
-            self._ring: FocusRing | None = None
             QApplication.instance().focusChanged.connect(self._show_focus)
         if self.LAZY_PAGES:
             QTimer.singleShot(1500, self._build_pages_idle)

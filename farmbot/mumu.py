@@ -365,7 +365,7 @@ def open_device(cfg: DeviceConfig, run: Runner = _run, sleep: Callable[[float], 
             raise
         except DeviceError as exc:
             last_error = exc
-            now_seen += f", ADB: {str(exc)[:80]}"
+            now_seen += ", ADB error"
         if now_seen != seen:
             log.info("%s starting: %s", install.name, now_seen, extra={"file_only": True})
             seen, seen_since = now_seen, clock()
@@ -411,4 +411,5 @@ def _wait_stopped(install: Install, inst: Instance, run: Runner = _run,
             raise DeviceError(f"{install.name} didn't close, and Windows couldn't end it within {KILL_TIMEOUT}s"
                               ) from exc
         sleep(3)
-    return replace(inst, started=False, running=False)
+        return replace(inst, started=False, running=False)
+    return inst

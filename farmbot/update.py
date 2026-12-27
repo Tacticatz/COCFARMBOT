@@ -344,7 +344,7 @@ def _fetch(url: str, size: int, part: Path, progress, cancel, open_, limit: int 
         if have and getattr(response, "status", 200) != 206:  # the server sent the whole file again
             have = 0
         total = size or have + int(_header(dict(response.headers), "Content-Length") or 0)
-        limit = size or limit  # (more than the release says: not this download)
+        limit = min(size, limit) if size else limit  # (more than the release says, or the cap: not this download)
         with part.open("ab" if have else "wb") as out:
             done = have
             while not (cancel and cancel.is_set()):

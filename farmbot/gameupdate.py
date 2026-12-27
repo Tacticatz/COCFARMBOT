@@ -211,10 +211,10 @@ def update(game: Game, button: Rect, package: str | None = None) -> bool:
         device.start_app(package)
         game.screen = None
         game.wait(5)
-        _wait_loaded(game)
+        _wait_loaded(game, package)
 
 
-def _wait_loaded(game) -> None:
+def _wait_loaded(game, package: str | None = None) -> None:
     """The first start after an update unpacks the new content: its loading
     screen can take minutes (an account's: over 3), and a restart in the middle
     starts it again. Waited out until anything known shows."""
@@ -227,7 +227,8 @@ def _wait_loaded(game) -> None:
             # Play Pass", 10 Dec 2026): closed, nothing on it tapped, and the game brought back.
             log.info("The Play Store came back in front of the game: closing it")
             _close_store(game.device)
-            game.device.start_app(GAME if (pkg := getattr(game, "package", None)) in (None, "", STORE) else pkg)
+            target = package if package not in (None, "", STORE) else getattr(game, "package", None)
+            game.device.start_app(GAME if target in (None, "", STORE) else target)
             game.screen = None
             game.wait(LOOK)
             continue

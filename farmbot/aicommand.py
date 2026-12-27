@@ -659,7 +659,7 @@ def _value(s: Setting, value: Any) -> Any:
     if isinstance(value, bool) or not isinstance(value, (int, float, str)):
         raise ValueError("not a number")
     parsed = _parse(BY_PATH[s.path], value if s.kind == "amount" else str(value))  # (its range)
-    return f"{parsed:,}" if s.kind == "amount" else str(value)
+    return f"{parsed:,}" if s.kind == "amount" else str(parsed)
 
 
 def _known(out: Proposal, found: dict[str, Any], settings: list[Setting], sentence: str = "") -> Proposal:

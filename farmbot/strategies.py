@@ -141,6 +141,9 @@ STRATEGIES: tuple[Strategy, ...] = (
     Strategy("TH16-19 Farming: Barch", range(16, 20), FARM,
              "Barbarians and Archers, about half and half, and the Barch Squad." + BARCH_SPELLS,
              BARCH_HOW, _FARM_BARCH, ("troop", "spell")),
+    Strategy("TH16-19 Farming: Barch Squad", range(16, 20), FARM,
+             "Barch Squads only, filling every camp (no spells).",
+             BARCH_HOW, _FARM_BARCH, ("barch_squad",)),
     Strategy("TH16-19 War: Champion charge Yetis", range(16, 20), WAR,
              "the Royal Champion; Super Yetis (or Root Riders), the P.E.K.K.A Titan Squad from TH17; "
              "4 Earthquakes, Invisibility, Rage.",
@@ -189,7 +192,12 @@ def army_for(strategy: Strategy, have: army.Have) -> list[army.Entry]:
     if not strategy.parts:
         return _recipe_for(strategy.recipe, have, space) if strategy.brings else []
     counts: dict[int, int] = {}
-    if "troop" in strategy.parts:
+    if "barch_squad" in strategy.parts:
+        room = space.get("troop", 0)
+        size = army.housing(BARCH_SQUAD)
+        if size and room >= size:
+            counts[BARCH_SQUAD] = room // size
+    elif "troop" in strategy.parts:
         room = space.get("troop", 0)
         # (only a squad the village data shows: one the game doesn't offer would leave its room empty)
         size = army.housing(BARCH_SQUAD)

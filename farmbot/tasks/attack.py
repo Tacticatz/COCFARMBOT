@@ -2122,7 +2122,7 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
                 elif role in roles.LATER and scrolls and waits_already(game, name):
                     log.debug("%s waits already", name.replace("_", " ").capitalize())
                 elif role == roles.HEAL and way() and (counts.get(card) or 1) > 1:
-                    depth = min(acfg.star_spell_depth + roles.DEEPER, 0.9)
+                    depth = min(acfg.star_spell_depth, HEAL_DEEPEST)
                     for due, at in heal_plan(counts.get(card), game.clock() + roles.LATER[role], troop_edges, center,
                                              sides, depth):
                         game.later_spells.append(LaterSpell(card, role, due, at, 1, edges, center, one=True,
@@ -2250,7 +2250,9 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
             spells_held = game.clock() - began
         cast_spells()
         # One more go for any hero that was refused, now on other points.
-        here += place_singles(game, [c for c in singles if c not in here], edge_points, cfg, fixed_points, own)
+        retry = [c for c in singles if c not in here]
+        retry_own = {i: v for i, v in own.items() if i < len(retry)} if own else None
+        here += place_singles(game, retry, edge_points, cfg, fixed_points, retry_own, quick=league)
         here += walked
         note_heroes(game, here)
         singles_seen += len(singles)
