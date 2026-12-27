@@ -2251,7 +2251,7 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
         cast_spells()
         # One more go for any hero that was refused, now on other points.
         retry = [c for c in singles if c not in here]
-        retry_own = {i: v for i, v in own.items() if i < len(retry)} if own else None
+        retry_own = {c: v for c, v in own.items() if c in retry} if own else None
         here += place_singles(game, retry, edge_points, cfg, fixed_points, retry_own, quick=league)
         here += walked
         note_heroes(game, here)

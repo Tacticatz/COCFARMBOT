@@ -18,6 +18,10 @@ from farmbot.update import STATE, _load, _save, parse_version
 KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
+    "1.16.2": [
+        ("Fixed", "Crash when retrying refused heroes during an attack",
+         "Fixed a TypeError in attack.py when filtering per-card deploy points for refused hero retries."),
+    ],
     "1.16.1": [
         ("New", "Fill, then close mode",
          "When every builder is busy, you can now fill your storages first and close/pause instead of continuing "
