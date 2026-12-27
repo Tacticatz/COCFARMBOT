@@ -18,6 +18,19 @@ from farmbot.update import STATE, _load, _save, parse_version
 KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
+    "1.16.1": [
+        ("New", "Fill, then close mode",
+         "When every builder is busy, you can now fill your storages first and close/pause instead of continuing "
+         "to farm indefinitely."),
+        ("New", "TH16-19 Barch Squad strategy",
+         "Added the built-in Barch Squad farming strategy for Town Halls 16 to 19."),
+        ("Improved", "Better Heal spell placement",
+         "Heals now land closer to your troops instead of running too far ahead, and rim spells stay further "
+         "from screen edges and corners."),
+        ("Fixed", "Stability and logic fixes",
+         "Applied fixes across army switching, attacks, builder base, schedule, notifications, updater, "
+         "emulator handling, and account switching on top of v1.16.0."),
+    ],
     "1.16.0": [
         ("Fixed", "The first tour fits small screens",
          "On a small laptop screen with Windows' scale at 125% or more, the tour's Next button and the window's title "
