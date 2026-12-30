@@ -1347,6 +1347,7 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
         self._prebuilding = False  # the hub's: _prebuild has a turn coming
         self._build_overlay: splash.Overlay | None = None  # the hub's: shown while View builds a farm's window
         self._by_keys = False  # (from the start: the event filter reads it)
+        self._ring: FocusRing | None = None
         self._app_filter = False  # the hub's: its filter of every event in COCFARM is on
         self._stop_when_paused = False  # switched off: stops at the next safe point
         self._profile_cache: dict[int, tuple[float, ProfilesConfig]] = {}
@@ -1537,8 +1538,6 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
         if farm == 1:  # one filter for every farm's window: each event passes through all of them
             QApplication.instance().installEventFilter(self)  # Enter presses the focused button
             self._app_filter = True
-            self._by_keys = False  # the keyboard was last used to move about, not the mouse
-            self._ring: FocusRing | None = None
             QApplication.instance().focusChanged.connect(self._show_focus)
         if self.LAZY_PAGES:
             QTimer.singleShot(1500, self._build_pages_idle)
