@@ -18,6 +18,11 @@ from farmbot.update import STATE, _load, _save, parse_version
 KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
+    "1.17.5": [
+        ("Fixed", "Wooden event banner ('Tap!') now gets tapped in the center until it opens",
+         "When OCR matches 'tap', COCFARM now taps the banner center up to 6 times until 'Tap!' disappears, "
+         "and widens the sword/wood template match area and threshold."),
+    ],
     "1.17.4": [
         ("New", "Rule-based Setup Assistant (no AI)",
          "Under Settings → Help, the new Setup Assistant recommends Town Hall & goal settings with a live preview "

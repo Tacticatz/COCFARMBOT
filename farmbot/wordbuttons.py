@@ -80,6 +80,25 @@ def tap_safe_word(game: Game) -> str | None:
     if hit is None:
         return None
     word, r = hit
+    if word == "tap":
+        # Event banners and chests put "Tap!" above the target: tap the center until it opens.
+        w, h = game.size
+        cx, cy = w // 2, round(h * 0.49)
+        log.info("Unknown screen: tapped center for \"%s\" (up to 6x)", word)
+        for _ in range(6):
+            game.tap(cx, cy, jitter=5)
+            game.wait(0.45, exact=True)
+            img = game.refresh()
+            if img is None:
+                break
+            try:
+                again = find(read(img))
+            except Exception:
+                break
+            if again is None or again[0] != "tap":
+                break
+        game.screen = None
+        return word
     log.info("Unknown screen: tapped the words \"%s\" on it (no picture for this screen yet)", word)
     game.tap(r.x + r.w // 2, r.y + r.h // 2)
     game.screen = None

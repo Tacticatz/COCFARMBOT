@@ -23,7 +23,8 @@ POPUP_BUTTONS = (T.TRY_AGAIN, T.RELOAD, T.RETURN_HOME, T.BB_RETURN_HOME, T.BB_OK
                  T.DAILY_REWARD_CLAIM, T.OKAY, T.CLOSE, T.SWITCH_CLOSE)  # (the last: the Switch ID list left open)
 SKIP_AREA = (0.75, 0.70)  # the chest room's Skip is right of and below these shares of the screen
 TAP_AREA = (0.3, 0.1, 0.4, 0.4)  # where "Tap!" over a chest may be: left, top, width, height (shares)
-SWORDS_AREA = (0.3, 0.55, 0.4, 0.35)  # where the 3 swords under the wooden event banner may be
+SWORDS_AREA = (0.25, 0.55, 0.5, 0.4)  # where the 3 swords under the wooden event banner may be
+WOOD_THRESHOLD = 0.70  # wood grain and window scaling shift slightly between screenshots
 
 
 def chest_room(game: Game, refresh: bool = False) -> tuple[Match, bool] | None:
@@ -46,14 +47,16 @@ def chest_room(game: Game, refresh: bool = False) -> tuple[Match, bool] | None:
     for name in (T.CHEST_TAP, T.CHEST_TAP_WOOD):
         if game.has(name):
             w, h = game.size
-            tap = game.find(name, region=Rect(int(w * TAP_AREA[0]), int(h * TAP_AREA[1]),
-                                              int(w * TAP_AREA[2]), int(h * TAP_AREA[3])))
+            thr = WOOD_THRESHOLD if name == T.CHEST_TAP_WOOD else None
+            tap = game.find(name, threshold=thr, region=Rect(int(w * TAP_AREA[0]), int(h * TAP_AREA[1]),
+                                                             int(w * TAP_AREA[2]), int(h * TAP_AREA[3])))
             if tap is not None:
                 return tap, False
     if game.has(T.CHEST_SWORDS):
         w, h = game.size
-        swords = game.find(T.CHEST_SWORDS, region=Rect(int(w * SWORDS_AREA[0]), int(h * SWORDS_AREA[1]),
-                                                       int(w * SWORDS_AREA[2]), int(h * SWORDS_AREA[3])))
+        swords = game.find(T.CHEST_SWORDS, threshold=WOOD_THRESHOLD,
+                           region=Rect(int(w * SWORDS_AREA[0]), int(h * SWORDS_AREA[1]),
+                                       int(w * SWORDS_AREA[2]), int(h * SWORDS_AREA[3])))
         if swords is not None:
             return swords, False
     return None
