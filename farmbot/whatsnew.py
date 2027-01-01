@@ -18,6 +18,12 @@ from farmbot.update import STATE, _load, _save, parse_version
 KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
+    "1.17.9": [
+        ("Fixed", "Builder Base now places FREE walls before upgrading",
+         "Calls _free_buildings in the Builder Base even when new buildings are off, so locked upgrades are unblocked."),
+        ("Fixed", "Clearer log message when a free Builder Base builder has nothing to start",
+         "No longer says 'every builder base builder busy' when free builders are still available."),
+    ],
     "1.17.8": [
         ("Improved", "Army Builder now shows real troop/spell/siege icons",
          "Loads bundled icons from templates/army (with cards/units and donate fallbacks), shows a live summary "
