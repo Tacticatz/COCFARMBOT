@@ -18,6 +18,11 @@ from farmbot.update import STATE, _load, _save, parse_version
 KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
+    "1.17.3": [
+        ("Fixed", "Wooden event banner ('Tap!' + 3 swords) no longer gets stuck",
+         "COCFARM now recognizes the new wooden event banner screen via OCR ('tap'), the 'Tap!' template on wood, "
+         "and the 3 swords bar, and taps through it automatically."),
+    ],
     "1.17.2": [
         ("New", "Interactive army builder",
          "Build armies with a CoC-style click grid (left click +1, right click −1, Shift ±5), adjust troop/spell/siege "
