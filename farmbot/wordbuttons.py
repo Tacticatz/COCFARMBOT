@@ -25,7 +25,7 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 # Lower case, letters and spaces only. Tried in this order when several show.
-SAFE_WORDS = ("skip", "tap to continue", "continue", "claim reward", "claim", "collect", "return home", "close",
+SAFE_WORDS = ("skip", "tap to continue", "tap", "continue", "claim reward", "claim", "collect", "return home", "close",
               "got it", "not now", "later", "cancel")
 CLOSE_ENOUGH = 0.8  # how alike a read and a word must be: the OCR reads "Battle" as "Baffle"
 OCR_ZOOM = 1.5  # the screen made bigger first: small words read better
