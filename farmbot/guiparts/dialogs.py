@@ -13,7 +13,7 @@ from PySide6.QtCore import QEvent, QPoint, Qt, QTimer
 from PySide6.QtGui import QColor, QPixmap
 from PySide6.QtWidgets import QAbstractButton, QGridLayout, QHBoxLayout, QLabel, QSpinBox, QVBoxLayout, QWidget
 from qfluentwidgets import (BodyLabel, CaptionLabel, CheckBox, ComboBox, FluentIcon as FIF, LineEdit, MessageBox, MessageBoxBase,
-                            PushButton, SmoothScrollArea, StrongBodyLabel, SubtitleLabel, SwitchButton)
+                            PlainTextEdit, PushButton, SmoothScrollArea, StrongBodyLabel, SubtitleLabel, SwitchButton)
 
 from farmbot import townhall
 from farmbot.config import Config
@@ -895,3 +895,134 @@ class WhatsNewDialog(BelowTitleBar, MessageBoxBase):
         self.setClosableOnMaskClicked(True)  # a click anywhere outside closes it too
         self.widget.setMinimumWidth(520)
         self.widget.setMaximumWidth(620)
+
+
+class SetupAssistantDialog(BelowTitleBar, MessageBoxBase):
+    """Offline, rule-based Setup Assistant: recommends settings from Town Hall
+    and goal with a preview, detects conflicts, and troubleshoots pasted logs."""
+
+    def __init__(self, config: Config, town_hall: int | None, parent: QWidget):
+        from farmbot import assistant
+        from farmbot.config import MAX_TOWN_HALL
+
+        super().__init__(parent)
+        self._assistant = assistant
+        self._config = config
+        self.changes: list = []
+
+        self.viewLayout.addWidget(SubtitleLabel("Setup assistant (no AI)"))
+        self.viewLayout.addWidget(_wrapping(tint(CaptionLabel(
+            "Rule-based helper: choose your Town Hall and goal to preview recommended settings, "
+            "review conflicts, or paste a log snippet for troubleshooting tips."), MUTED)))
+
+        row = QHBoxLayout()
+        row.setSpacing(10)
+        row.addWidget(StrongBodyLabel("Town Hall:"))
+        self.th_box = QSpinBox()
+        self.th_box.setRange(1, MAX_TOWN_HALL)
+        self.th_box.setValue(max(1, min(MAX_TOWN_HALL, int(town_hall or 10))))
+        self.th_box.setFixedWidth(64)
+        row.addWidget(self.th_box)
+
+        row.addWidget(StrongBodyLabel("Goal:"))
+        self.goal_box = ComboBox()
+        self._goal_keys = list(assistant.GOALS.keys())
+        for key in self._goal_keys:
+            self.goal_box.addItem(assistant.GOALS[key])
+        self.goal_box.setFixedWidth(180)
+        row.addWidget(self.goal_box)
+
+        self.builder_check = CheckBox("Include Builder Base")
+        self.builder_check.setChecked(config.bot.mode == "auto")
+        row.addWidget(self.builder_check)
+        row.addStretch()
+        self.viewLayout.addLayout(row)
+
+        row2 = QHBoxLayout()
+        row2.setSpacing(10)
+        row2.addWidget(StrongBodyLabel("When builders are busy:"))
+        self.busy_box = ComboBox()
+        self._busy_keys = list(assistant.BUSY_MODES.keys())
+        for key in self._busy_keys:
+            self.busy_box.addItem(assistant.BUSY_MODES[key])
+        self.busy_box.setFixedWidth(200)
+        row2.addWidget(self.busy_box)
+        preview_btn = PushButton(FIF.SEARCH, "Preview changes")
+        preview_btn.clicked.connect(self._update_preview)
+        row2.addWidget(preview_btn)
+        row2.addStretch()
+        self.viewLayout.addLayout(row2)
+
+        self.preview_label = _wrapping(CaptionLabel(""))
+        self.viewLayout.addWidget(StrongBodyLabel("Recommended changes"))
+        self.viewLayout.addWidget(self.preview_label)
+
+        self.conflicts_label = _wrapping(CaptionLabel(""))
+        self.viewLayout.addWidget(StrongBodyLabel("Conflict & completeness check"))
+        self.viewLayout.addWidget(self.conflicts_label)
+
+        self.viewLayout.addWidget(StrongBodyLabel("Log troubleshooter"))
+        log_row = QHBoxLayout()
+        log_row.setSpacing(8)
+        self.log_input = PlainTextEdit()
+        self.log_input.setPlaceholderText("Paste log lines here to check for known errors…")
+        self.log_input.setFixedHeight(76)
+        log_row.addWidget(self.log_input, 1)
+        check_log_btn = PushButton(FIF.INFO, "Analyze")
+        check_log_btn.clicked.connect(self._analyze_log)
+        log_row.addWidget(check_log_btn, 0, Qt.AlignTop)
+        self.viewLayout.addLayout(log_row)
+        self.log_result = _wrapping(tint(CaptionLabel(""), MUTED))
+        self.viewLayout.addWidget(self.log_result)
+
+        for w in (self.th_box, self.goal_box, self.builder_check, self.busy_box):
+            if hasattr(w, "valueChanged"):
+                w.valueChanged.connect(self._update_preview)
+            elif hasattr(w, "currentIndexChanged"):
+                w.currentIndexChanged.connect(self._update_preview)
+            elif hasattr(w, "stateChanged"):
+                w.stateChanged.connect(self._update_preview)
+
+        self._update_preview()
+        self._show_conflicts()
+        self.yesButton.setText("Apply changes")
+        self.cancelButton.setText("Close")
+        self.setClosableOnMaskClicked(True)
+        self.widget.setMinimumWidth(680)
+
+    def _update_preview(self) -> None:
+        goal = self._goal_keys[max(0, self.goal_box.currentIndex())]
+        busy = self._busy_keys[max(0, self.busy_box.currentIndex())]
+        self.changes = self._assistant.recommend(
+            self._config,
+            town_hall=self.th_box.value(),
+            goal=goal,
+            include_builder=self.builder_check.isChecked(),
+            close_when_busy=busy,
+        )
+        if not self.changes:
+            self.preview_label.setText("Already matches the recommended settings.")
+            tint(self.preview_label, MUTED)
+        else:
+            lines = [f"• {path}: {old} → {new}  ({reason})" for path, old, new, reason in self.changes]
+            self.preview_label.setText("\n".join(lines))
+            tint(self.preview_label, ACCENT)
+
+    def _show_conflicts(self) -> None:
+        findings = self._assistant.check_conflicts(self._config)
+        if not findings:
+            self.conflicts_label.setText("No conflicts or missing settings found.")
+            tint(self.conflicts_label, MUTED)
+        else:
+            lines = [f"• [{sev.upper()}] {title} — {tip}" for sev, title, tip in findings]
+            self.conflicts_label.setText("\n".join(lines))
+            tint(self.conflicts_label, WARN if any(s == "warning" for s, _, _ in findings) else MUTED)
+
+    def _analyze_log(self) -> None:
+        found = self._assistant.diagnose_log(self.log_input.toPlainText())
+        if not found:
+            self.log_result.setText("No known error patterns matched.")
+            tint(self.log_result, MUTED)
+        else:
+            self.log_result.setText("\n".join(f"• {issue}: {fix}" for issue, fix in found))
+            tint(self.log_result, ACCENT)

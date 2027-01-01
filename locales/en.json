@@ -1293,7 +1293,8 @@
       "cocfarm_is_playing_with_name": "COCFARM is playing with {name}'s settings, going by the name alone. If you have accounts with similar names, check that it's the right one. If this keeps happening, send a bug report from Settings → Help.",
       "this_account_has_several_profiles": "This account has several profiles",
       "the_farms_page_can_merge": "The Farms page can merge them into {name}, once every farm is stopped.",
-      "army_updated": "Army updated"
+      "army_updated": "Army updated",
+      "applied_len_setting_s": "Applied {len} setting(s)"
     },
     "farms_page": {
       "farms": "Farms",
@@ -1739,6 +1740,27 @@
       "save_army": "Save army",
       "army_builder": "Army builder",
       "left_click_1_right_click": "Left click: +1 · Right click: −1 · Hold Shift: ±5. Adjust camp/spell/siege space below to scale or fill."
+    },
+    "setup_assistant_dialog": {
+      "include_builder_base": "Include Builder Base",
+      "preview_changes": "Preview changes",
+      "paste_log_lines_here_to": "Paste log lines here to check for known errors…",
+      "analyze": "Analyze",
+      "apply_changes": "Apply changes",
+      "setup_assistant_no_ai": "Setup assistant (no AI)",
+      "town_hall": "Town Hall:",
+      "when_builders_are_busy": "When builders are busy:",
+      "recommended_changes": "Recommended changes",
+      "conflict_completeness_check": "Conflict & completeness check",
+      "log_troubleshooter": "Log troubleshooter",
+      "already_matches_the_recommended_settings": "Already matches the recommended settings.",
+      "no_conflicts_or_missing_settings": "No conflicts or missing settings found.",
+      "no_known_error_patterns_matched": "No known error patterns matched.",
+      "rule_based_helper_choose_your": "Rule-based helper: choose your Town Hall and goal to preview recommended settings, review conflicts, or paste a log snippet for troubleshooting tips."
+    },
+    "pictures_mixin": {
+      "open_setup_assistant": "Open Setup Assistant",
+      "rule_based_setup_wizard_with": "Rule-based setup wizard with preview & undo, conflict checker, and log troubleshooter."
     }
   },
   "tour": {

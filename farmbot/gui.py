@@ -3421,6 +3421,34 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
         if entries:
             self._add_army(armylist.DEFAULT_NAME, entries)
 
+    def _open_assistant(self) -> None:
+        from farmbot import assistant
+        from farmbot.guiparts.dialogs import SetupAssistantDialog
+
+        th = getattr(self, "_known_town_hall", None)
+        if th is None:
+            try:
+                village = self.village_data()
+                th = village.town_hall if village is not None else None
+            except Exception:
+                th = None
+        dialog = SetupAssistantDialog(self.config, th, self)
+        if not dialog.exec() or not dialog.changes:
+            return
+        account = self.config.profiles.active
+        snapshot = assistant.apply_changes(self.config, dialog.changes)
+        self._load()
+        self._changed()
+
+        def restore() -> None:
+            if self.config.profiles.active != account:
+                return
+            assistant.restore_snapshot(self.config, snapshot)
+            self._load()
+            self._changed()
+
+        undo_notice(f"Applied {len(dialog.changes)} setting(s)", restore, self)
+
     def _edit_army(self) -> None:
         from farmbot import strategies
         from farmbot.guiparts.dialogs import ArmyBuilderDialog
