@@ -18,6 +18,10 @@ from farmbot.update import STATE, _load, _save, parse_version
 KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
+    "1.17.7": [
+        ("Fixed", "Saving an army in Army Builder no longer raises NameError",
+         "Imports clean_army before saving the army selected in ArmyBuilderDialog."),
+    ],
     "1.17.6": [
         ("Fixed", "Event banner tap loop continues after 'Tap!' disappears",
          "After the first tap, 'Tap!' hides and one sword turns dark. COCFARM now keeps tapping until Continue "
