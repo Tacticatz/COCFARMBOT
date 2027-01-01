@@ -18,6 +18,10 @@ from farmbot.update import STATE, _load, _save, parse_version
 KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
+    "1.17.10": [
+        ("New", "Configurable obstacle check interval",
+         "Set how often (1–168 hours, default 24) COCFARM checks for obstacles inside the Remove obstacles card."),
+    ],
     "1.17.9": [
         ("Fixed", "Builder Base now places FREE walls before upgrading",
          "Calls _free_buildings in the Builder Base even when new buildings are off, so locked upgrades are unblocked."),
