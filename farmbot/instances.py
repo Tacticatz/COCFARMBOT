@@ -643,14 +643,13 @@ def same_instance(a: DeviceConfig, b: DeviceConfig) -> bool:
         left, right = (a.bluestacks_instance or "").lower(), (b.bluestacks_instance or "").lower()
         if left == right:
             return True
-        if not left or not right:  # "" means BlueStacks' first (default) instance
-            from farmbot import bluestacks
+        from farmbot import bluestacks
 
-            install = bluestacks.find_install()
-            if install is not None:
-                a_inst, b_inst = install.instance(left), install.instance(right)
-                if a_inst is not None and b_inst is not None:
-                    return a_inst.name.lower() == b_inst.name.lower()
+        install = bluestacks.find_install()
+        if install is not None:
+            a_inst, b_inst = install.instance(left), install.instance(right)
+            if a_inst is not None and b_inst is not None:
+                return a_inst.name.lower() == b_inst.name.lower()
         return False
     if a.mode == "ldplayer" and a.ldplayer and b.ldplayer and a.ldplayer != b.ldplayer:
         return False  # LDPlayer 9's instance 0 and LDPlayer 14's are different ("": the newest found)

@@ -18,6 +18,13 @@ from farmbot.update import STATE, _load, _save, parse_version
 KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
+    "1.17.2": [
+        ("New", "Interactive army builder",
+         "Build armies with a CoC-style click grid (left click +1, right click −1, Shift ±5), adjust troop/spell/siege "
+         "space, scale proportionally, or fill remaining room with one unit."),
+        ("Fixed", "BlueStacks display names no longer listed twice",
+         "Instances saved by display name (like BlueStacks App Player 1) now match their internal name (Pie64_1)."),
+    ],
     "1.17.1": [
         ("New", "Fill, then close mode when builders are busy",
          "Keeps farming until the home storages are full before closing the game until the next upgrade finishes."),
