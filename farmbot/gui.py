@@ -3116,7 +3116,7 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
         strategy = strategies.bringing(self.config.attack)
         if strategy is not None:
             summary = f"{strategy.name}: {summary}"
-        card.setVisible(bool(wanted))
+        card.setVisible(True)
         card.contentLabel.setText(f"{summary}\nThe Army recipe above isn't used while an army is set." if summary
                                   else "None: the army is left as it is (or the recipe above makes it)")
         if "attack.recipe" in self.bindings:  # (greyed: an army set wins over it)
@@ -3420,6 +3420,26 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
         entries = clean_army(read)
         if entries:
             self._add_army(armylist.DEFAULT_NAME, entries)
+
+    def _edit_army(self) -> None:
+        from farmbot import strategies
+        from farmbot.guiparts.dialogs import ArmyBuilderDialog
+
+        initial = strategies.army_in_use(self.config.attack)
+        dialog = ArmyBuilderDialog(initial, self._army_have(), self.config_path.resolve().parent, self)
+        if not dialog.exec():
+            return
+        before, before_name = list(self.config.attack.army), self.config.attack.army_name
+        account = self.config.profiles.active
+        chosen = clean_army(dialog.result_army)
+
+        def give(army_list: list, name: str) -> None:
+            self.config.attack.army, self.config.attack.army_name = army_list, name
+            self._show_army()
+            self._changed()
+
+        give(chosen, self.config.attack.army_name if chosen else "")
+        undo_notice("Army updated", lambda: self.config.profiles.active == account and give(before, before_name), self)
 
     def _clear_army(self) -> None:
         def give(army: list, name: str) -> None:
