@@ -18,6 +18,11 @@ from farmbot.update import STATE, _load, _save, parse_version
 KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
+    "1.17.8": [
+        ("Improved", "Army Builder now shows real troop/spell/siege icons",
+         "Loads bundled icons from templates/army (with cards/units and donate fallbacks), shows a live summary "
+         "of the current army, and adds a clearer 'Fill free space with' bar showing exactly how many units fit."),
+    ],
     "1.17.7": [
         ("Fixed", "Saving an army in Army Builder no longer raises NameError",
          "Imports clean_army before saving the army selected in ArmyBuilderDialog."),
