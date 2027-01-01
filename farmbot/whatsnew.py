@@ -18,6 +18,16 @@ from farmbot.update import STATE, _load, _save, parse_version
 KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
+    "1.17.1": [
+        ("New", "Fill, then close mode when builders are busy",
+         "Keeps farming until the home storages are full before closing the game until the next upgrade finishes."),
+        ("Fixed", "Deleted InfoBadge eventFilter crash",
+         "Error badges on tabs and navigation items now detach their event filters and check validity before updating."),
+        ("Fixed", "BlueStacks default instance no longer listed twice",
+         "An empty bluestacks_instance (default) is now matched with BlueStacks' first instance (e.g. Pie64)."),
+        ("Fixed", "Focus ring initialization on secondary farm windows",
+         "FarmbotWindow now initializes _ring alongside _by_keys before the event filter can run."),
+    ],
     "1.17.0": [
         ("New", "Reward links in one place",
          "The new Reward links page, under History, lists the free gifts from Supercell you can claim now. Copy a link "
