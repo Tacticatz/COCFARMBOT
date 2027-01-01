@@ -18,6 +18,11 @@ from farmbot.update import STATE, _load, _save, parse_version
 KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
+    "1.17.6": [
+        ("Fixed", "Event banner tap loop continues after 'Tap!' disappears",
+         "After the first tap, 'Tap!' hides and one sword turns dark. COCFARM now keeps tapping until Continue "
+         "or the village appears, and also matches a single lit sword template."),
+    ],
     "1.17.5": [
         ("Fixed", "Wooden event banner ('Tap!') now gets tapped in the center until it opens",
          "When OCR matches 'tap', COCFARM now taps the banner center up to 6 times until 'Tap!' disappears, "

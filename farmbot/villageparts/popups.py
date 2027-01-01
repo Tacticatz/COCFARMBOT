@@ -52,13 +52,14 @@ def chest_room(game: Game, refresh: bool = False) -> tuple[Match, bool] | None:
                                                              int(w * TAP_AREA[2]), int(h * TAP_AREA[3])))
             if tap is not None:
                 return tap, False
-    if game.has(T.CHEST_SWORDS):
-        w, h = game.size
-        swords = game.find(T.CHEST_SWORDS, threshold=WOOD_THRESHOLD,
-                           region=Rect(int(w * SWORDS_AREA[0]), int(h * SWORDS_AREA[1]),
-                                       int(w * SWORDS_AREA[2]), int(h * SWORDS_AREA[3])))
-        if swords is not None:
-            return swords, False
+    for name in (T.CHEST_SWORDS, T.CHEST_SWORD):
+        if game.has(name):
+            w, h = game.size
+            swords = game.find(name, threshold=WOOD_THRESHOLD,
+                               region=Rect(int(w * SWORDS_AREA[0]), int(h * SWORDS_AREA[1]),
+                                           int(w * SWORDS_AREA[2]), int(h * SWORDS_AREA[3])))
+            if swords is not None:
+                return swords, False
     return None
 
 

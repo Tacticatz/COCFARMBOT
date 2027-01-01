@@ -81,21 +81,18 @@ def tap_safe_word(game: Game) -> str | None:
         return None
     word, r = hit
     if word == "tap":
-        # Event banners and chests put "Tap!" above the target: tap the center until it opens.
+        # Event banners and chests hide "Tap!" after the very first tap (leaving 2, then 1 lit sword),
+        # so tap the center up to 6 times until Continue or the village returns.
+        from farmbot.gameparts.names import T
+
         w, h = game.size
         cx, cy = w // 2, round(h * 0.49)
         log.info("Unknown screen: tapped center for \"%s\" (up to 6x)", word)
         for _ in range(6):
             game.tap(cx, cy, jitter=5)
             game.wait(0.45, exact=True)
-            img = game.refresh()
-            if img is None:
-                break
-            try:
-                again = find(read(img))
-            except Exception:
-                break
-            if again is None or again[0] != "tap":
+            game.refresh()
+            if (game.has(T.CONTINUE) and game.find(T.CONTINUE)) or (game.has(T.BATTLE) and game.find(T.BATTLE)):
                 break
         game.screen = None
         return word
