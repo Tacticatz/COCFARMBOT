@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from farmbot.castle import PRESETS
-from farmbot.configparts.choices import BUILDER_UPGRADE_ORDER, UPGRADE_ORDER
+from farmbot.configparts.choices import BUILDING_ORDER, BUILDER_UPGRADE_ORDER, UPGRADE_ORDER
 
 if TYPE_CHECKING:
     from farmbot.config import AttackConfig, ClanConfig, Config, RegionsConfig
@@ -112,7 +112,9 @@ def _upgrade_orders(config: Config) -> None:
     hand edit) go after, in the default order. "Heroes first" became a
     place in that order, so builders then go to any kind of building."""
     for obj, name, kinds in ((config.upgrade, "order", UPGRADE_ORDER),
-                             (config.builder, "upgrade_order", BUILDER_UPGRADE_ORDER)):
+                             (config.upgrade, "building_order", BUILDING_ORDER),
+                             (config.builder, "upgrade_order", BUILDER_UPGRADE_ORDER),
+                             (config.builder, "upgrade_building_order", BUILDING_ORDER)):
         given = [k for k in dict.fromkeys(getattr(obj, name)) if k in kinds]
         setattr(obj, name, given + [k for k in kinds if k not in given])
     for obj, name in ((config.upgrade, "first"), (config.builder, "upgrade_first")):

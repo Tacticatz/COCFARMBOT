@@ -184,7 +184,7 @@ def upgrade(game: Game, cfg: Config, read_resources: Reader, full: set[str], las
         done = _in_order(game, kinds, HOME_SPEND, ucfg.first, ucfg.heroes, budget, builders, read_resources, lst,
                          new=ucfg.new_buildings, left=left, seen=seen, only=only, research=research,
                          equipment_picks=equipment_picks, equipment_skip=equipment_skip, heroes_only=heroes_only,
-                         then_rest=("hero",) if ucfg.heroes_then_rest else ())
+                         then_rest=("hero",) if ucfg.heroes_then_rest else (), building_order=ucfg.building_order)
         if seen is not None:
             report["town_hall"] = bool(seen.get("town_hall"))
             # What's still free to start one (None: not read): the builders it may use, the laboratory.
@@ -337,7 +337,7 @@ def upgrade_builder_base(game: Game, bcfg: BuilderConfig, read_resources: Reader
                      *(("research",) if bcfg.upgrade_research_then_rest else ()))
         done += _in_order(game, kinds, BUILDER_SPEND, bcfg.upgrade_first, bcfg.upgrade_heroes, budget, builders,
                           read_resources, BUILDER, left=left, only=only, research=research,
-                          then_rest=then_rest) if kinds else 0
+                          then_rest=then_rest, building_order=bcfg.upgrade_building_order) if kinds else 0
         if toward is not None and researched:
             left["research"] = researched
         if report is not None:
@@ -367,7 +367,8 @@ def _in_order(game: Game, kinds: list[str], spend: dict[str, tuple[str, ...]], f
               new: bool = False, left: dict | None = None, seen: dict | None = None,
               only: tuple[str, ...] | None = None, research: tuple[str, ...] | None = None,
               equipment_picks: tuple[str, ...] | None = None, equipment_skip: tuple[str, ...] | None = None,
-              heroes_only: tuple[str, ...] | None = None, then_rest: tuple[str, ...] = ()) -> int:
+              heroes_only: tuple[str, ...] | None = None, then_rest: tuple[str, ...] = (),
+              building_order: list[str] | None = None) -> int:
     """Each kind of upgrade in turn, with the resources it may spend that
     are still in ``budget``; with ``new``, buildings not built yet come
     first among the buildings (free ones, like new walls, before anything;
@@ -401,7 +402,7 @@ def _in_order(game: Game, kinds: list[str], spend: dict[str, tuple[str, ...]], f
             picked = only if kind == "building" else heroes_only
             # (With heroes picked, buildings go by type: "any" would take a hero not picked.)
             types = (["hero"] if kind == "hero" else [None] if picked else
-                     building_kinds(first, heroes and not heroes_only))
+                     building_kinds(first, heroes and not heroes_only, building_order))
             if kind == "building" and _upgrades_town_hall(lst):
                 # Not under Defense, Resource or Army: looked for on its own, before those take the builders.
                 types = ["town hall", *types]
@@ -416,7 +417,8 @@ def _in_order(game: Game, kinds: list[str], spend: dict[str, tuple[str, ...]], f
             started = _buildings(game, types, money, budget, builders, read_resources, lst, **extra)
             if rest and builders > started and not (extra["seen"].get("broken") or extra["seen"].get("unread")):
                 # (No kind goes first among them: the window has that off while buildings are picked.)
-                others = ["hero"] if kind == "hero" else building_kinds("none", heroes and not heroes_only)
+                others = ["hero"] if kind == "hero" else building_kinds("none", heroes and not heroes_only,
+                                                                         building_order)
                 started += _buildings(game, others, money, budget, builders - started, read_resources, lst,
                                       seen=extra["seen"])
             builders -= started

@@ -1645,7 +1645,9 @@
       "1_to_168_hours_24": "1 to 168 hours. 24: once a day.",
       "check_every": "Check every",
       "skip_this_equipment": "Skip this equipment",
-      "blacklist_never_upgrade_these_equipment": "Blacklist: never upgrade these equipment pieces even if unlocked and affordable."
+      "blacklist_never_upgrade_these_equipment": "Blacklist: never upgrade these equipment pieces even if unlocked and affordable.",
+      "order_for_building_categories_army": "Order for building categories (Army includes Laboratory, Camps, Spell Factory, Barracks). Drag to reorder.",
+      "anything_dragged_below_town_hall": " Anything dragged below Town Hall is skipped while Upgrade the Town Hall is on."
     },
     "label_of": {
       "none_leave_the_army_as": "None: leave the army as it is",
@@ -1736,7 +1738,9 @@
       "while_farming_when_the_game": "While farming, when the game's Shop button says \"Free!\". Nothing with a price is tapped."
     },
     "builder_base_mixin": {
-      "which_buildings_and_research_go": "Which buildings and research go first, and unlocking B.O.B"
+      "which_buildings_and_research_go": "Which buildings and research go first, and unlocking B.O.B",
+      "building_order": "Building order",
+      "order_for_builder_base_building": "Order for Builder Base building categories (Army includes Star Lab, Camps, Barracks). Drag to reorder."
     },
     "unit_tile": {
       "name_cost_space_left_click": "{name} ({cost} space)\nLeft click: +1 · Right click: -1 · Shift: ±5",

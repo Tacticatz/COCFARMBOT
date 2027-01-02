@@ -14,9 +14,11 @@ OTHER_DEVICE = ("reload", "wait", "pause")  # bot.other_device: what to do when 
 
 WALL_RESOURCES = ("gold", "elixir", "both")
 UPGRADE_FIRST = ("defense", "resource", "army", "none")
+BUILDING_ORDER = ("defense", "resource", "army")
 # "walls": where the walls take their turn (they have their own settings: walls.*, builder.walls*).
-# "equipment": hero equipment (ore, at once). An older file without it gets it last.
-UPGRADE_ORDER = ("pets", "hero", "research", "equipment", "building", "walls")
+# "equipment": hero equipment (ore, at once). "town_hall": when enabled, anything below it is skipped.
+# An older file without a newer item gets it last.
+UPGRADE_ORDER = ("pets", "hero", "research", "equipment", "building", "walls", "town_hall")
 BUILDER_UPGRADE_ORDER = ("research", "hero", "building", "walls")
 MODES = ("home", "builder", "auto")  # auto: one village until its storages are full, then the other
 THEMES = ("auto", "light", "dark")

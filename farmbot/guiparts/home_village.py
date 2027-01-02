@@ -632,14 +632,23 @@ class HomeVillageMixin:
         self.switch(ups, "upgrade.enabled", FIF.UP, "Upgrade automatically", UPGRADE_HELP)
         yield
         self.upgrade_list = yield from self.priority(ups, "upgrade.order", "What to upgrade first",
-                      ORDER_HELP,
+                      ORDER_HELP + " Anything dragged below Town Hall is skipped while Upgrade the Town Hall is on.",
                       {"pets": ("upgrade.pets", FIF.LEAF, "Pets", ("dark",)),
                        "hero": ("upgrade.heroes", Glyph.CROWN, "Heroes", ("elixir", "dark")),
                        "research": ("upgrade.lab", FIF.EDUCATION, "Research", ("elixir", "dark")),
                        "equipment": ("upgrade.equipment", ICON_TOOLS, "Hero equipment", ("ore",)),
                        "building": ("upgrade.buildings", FIF.HOME, "Buildings", ("gold", "elixir", "dark")),
-                       "walls": ("walls.enabled", FIF.TILES, "Walls", ("gold", "elixir"))},
-                      elsewhere=("walls",))
+                       "walls": ("walls.enabled", FIF.TILES, "Walls", ("gold", "elixir")),
+                       "town_hall": ("upgrade.town_hall", FIF.HOME_FILL, "Town Hall", ("gold",))},
+                      elsewhere=("walls", "town_hall"))
+        yield
+        yield from self.priority(ups, "upgrade.building_order", "Building order",
+                      "Order for building categories (Army includes Laboratory, Camps, Spell Factory, Barracks). "
+                      "Drag to reorder.",
+                      {"defense": ("", FIF.TILES, "Defenses", ("gold",)),
+                       "resource": ("", FIF.TAG, "Resources", ("gold", "elixir")),
+                       "army": ("", FIF.PEOPLE, "Army", ("elixir", "gold"))},
+                      elsewhere=("defense", "resource", "army"))
         yield
         self.builders_card = self._builders(
             ups, "upgrade.builders", "Builders upgrades may keep busy; the rest stay free for walls. "
@@ -703,7 +712,8 @@ class HomeVillageMixin:
         self.switch(helpers, "upgrade.lab_assistant", FIF.EDUCATION, "Put the Lab Assistant to work",
                     "Puts him on the research with the most time left. Nothing is paid.")
         yield
-        self.shown_when("upgrade.enabled", "upgrade.order", "upgrade.builders", "upgrade.town_hall", exact, helpers)
+        self.shown_when("upgrade.enabled", "upgrade.order", "upgrade.building_order", "upgrade.builders",
+                        "upgrade.town_hall", exact, helpers)
         # (the builder base's upgrades use it too)
         self.shown_when(("upgrade.enabled", "builder.upgrade"), "upgrade.wake_up")
         self.depends("upgrade.only", "upgrade.first", when=[])  # (picked buildings: no kind goes first)

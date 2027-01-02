@@ -18,6 +18,12 @@ from farmbot.update import STATE, _load, _save, parse_version
 KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
+    "1.18.2": [
+        ("New", "Custom building order & Town Hall cutoff (Home + Builder Base)",
+         "Drag Army, Resources and Defenses into any order in both Home Village and Builder Base "
+         "(upgrade.building_order, builder.upgrade_building_order). In Home Village, drag Town Hall into "
+         "What to upgrade first — anything listed below Town Hall is skipped while Upgrade the Town Hall is on."),
+    ],
     "1.18.1": [
         ("New", "Equipment blacklist (Skip this equipment)",
          "Based on upstream v1.18.0 (which already merged PR #68!). Adds upgrade.equipment_skip to skip selected "

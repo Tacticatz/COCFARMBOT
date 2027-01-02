@@ -20,7 +20,8 @@ from typing import Any
 from farmbot.castle import CASTLE_ROOMS, PRESETS, WAR_ARMY
 from farmbot.geometry import Rect
 # (What farmbot/configparts holds, and what's imported here only for it, stays farmbot.config.<name>)
-from farmbot.configparts.choices import (BREAK_BY, BUILDER_CORNERS, BUILDER_HEROES, BUILDER_UPGRADE_ORDER, COMMANDER_BY,
+from farmbot.configparts.choices import (BREAK_BY, BUILDER_CORNERS, BUILDER_HEROES, BUILDING_ORDER,
+                                         BUILDER_UPGRADE_ORDER, COMMANDER_BY,
                                          COMMANDERS, DISTRICT_ORDERS, EMULATORS, FUNNELS, HERO_SIDES, HERO_WALKS,
                                          HEROES, LIGHTNING_TARGETS, MODES, MOST_DARK_LIGHTNING, OBSTACLE_KINDS,
                                          OTHER_DEVICE, PACKAGE_RE, PUSH_LEADS,
@@ -868,6 +869,8 @@ class UpgradeConfig:
     # walls.enabled): gold or elixir above what they keep. An older file
     # without "walls" gets them last, as walls always were.
     order: list[str] = field(default_factory=lambda: list(UPGRADE_ORDER))
+    # Order of building categories when upgrading ("army", "resource", "defense").
+    building_order: list[str] = field(default_factory=lambda: list(BUILDING_ORDER))
     pets: bool = True
     heroes: bool = True
     lab: bool = True
@@ -989,6 +992,8 @@ class BuilderConfig:
     # What gets upgraded, in this order (see UpgradeConfig.order); each can
     # be turned off. Heroes: builder elixir; research: elixir; buildings: both.
     upgrade_order: list[str] = field(default_factory=lambda: list(BUILDER_UPGRADE_ORDER))
+    # Order of Builder Base building categories ("army", "resource", "defense").
+    upgrade_building_order: list[str] = field(default_factory=lambda: list(BUILDING_ORDER))
     upgrade_heroes: bool = True
     upgrade_lab: bool = True
     upgrade_buildings: bool = True
@@ -1206,7 +1211,10 @@ class Config:
         if self.builder.upgrade_first not in UPGRADE_FIRST:
             raise ValueError(f"builder.upgrade_first must be one of {UPGRADE_FIRST}")
         for name, order, kinds in (("upgrade.order", self.upgrade.order, UPGRADE_ORDER),
-                                   ("builder.upgrade_order", self.builder.upgrade_order, BUILDER_UPGRADE_ORDER)):
+                                   ("upgrade.building_order", self.upgrade.building_order, BUILDING_ORDER),
+                                   ("builder.upgrade_order", self.builder.upgrade_order, BUILDER_UPGRADE_ORDER),
+                                   ("builder.upgrade_building_order", self.builder.upgrade_building_order,
+                                    BUILDING_ORDER)):
             if sorted(order) != sorted(kinds):
                 raise ValueError(f"{name} must list each of {kinds} once")
         if not 1 <= self.attack.waves <= 3:

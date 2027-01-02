@@ -270,6 +270,14 @@ class BuilderBaseMixin:
                        "walls": ("builder.walls", FIF.TILES, "Walls", ("gold", "elixir"))},
                       elsewhere=("walls",))
         yield
+        yield from self.priority(ups, "builder.upgrade_building_order", "Building order",
+                      "Order for Builder Base building categories (Army includes Star Lab, Camps, Barracks). "
+                      "Drag to reorder.",
+                      {"defense": ("", FIF.TILES, "Defenses", ("gold",)),
+                       "resource": ("", FIF.TAG, "Resources", ("gold", "elixir")),
+                       "army": ("", FIF.PEOPLE, "Army", ("elixir", "gold"))},
+                      elsewhere=("defense", "resource", "army"))
+        yield
         self.builder_builders_card = self._builders(
             ups, "builder.upgrade_builders", "Builder base builders upgrades may keep busy; the rest stay free. "
                                              "Default: all but one.")
@@ -302,7 +310,8 @@ class BuilderBaseMixin:
         self.depends("builder.upgrade_only", "builder.upgrade_first", when=[])  # (picked buildings: no kind goes first)
         self.depends("builder.upgrade_buildings", "builder.upgrade_only")
         self.depends("builder.upgrade_lab", "builder.upgrade_research_only")
-        self.shown_when("builder.upgrade", "builder.upgrade_order", more, "builder.upgrade_builders")
+        self.shown_when("builder.upgrade", "builder.upgrade_order", "builder.upgrade_building_order", more,
+                        "builder.upgrade_builders")
 
     def _builder_walls_tab(self, page: Page) -> Pieces:
         walls = page.add(Group("Walls"))
