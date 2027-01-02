@@ -1643,7 +1643,9 @@
       "then_the_rest": ", then the rest",
       "len_picked_with_nothing_left": "{len} picked, with nothing left to upgrade of them for now: the rest are upgraded",
       "1_to_168_hours_24": "1 to 168 hours. 24: once a day.",
-      "check_every": "Check every"
+      "check_every": "Check every",
+      "skip_this_equipment": "Skip this equipment",
+      "blacklist_never_upgrade_these_equipment": "Blacklist: never upgrade these equipment pieces even if unlocked and affordable."
     },
     "label_of": {
       "none_leave_the_army_as": "None: leave the army as it is",

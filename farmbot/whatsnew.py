@@ -18,6 +18,11 @@ from farmbot.update import STATE, _load, _save, parse_version
 KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
+    "1.18.1": [
+        ("New", "Equipment blacklist (Skip this equipment)",
+         "Based on upstream v1.18.0 (which already merged PR #68!). Adds upgrade.equipment_skip to skip selected "
+         "hero equipment pieces even when unlocked and affordable."),
+    ],
     "1.18.0": [
         ("Fixed", "The new event's reward cards are opened",
          "After some battles a red card with \"Tap!\" and three swords comes up, and COCFARM got stuck on it. It now taps "

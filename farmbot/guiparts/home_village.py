@@ -682,6 +682,11 @@ class HomeVillageMixin:
             exact, "upgrade.equipment_only", HOME_EQUIPMENT, "Only this equipment", EQUIPMENT_HELP, "equipment",
             tiles=True)
         yield
+        self.pickers["upgrade.equipment_skip"] = yield from self._picker(
+            exact, "upgrade.equipment_skip", HOME_EQUIPMENT, "Skip this equipment",
+            "Blacklist: never upgrade these equipment pieces even if unlocked and affordable.", "equipment",
+            tiles=True)
+        yield
         helpers = MoreCard(FIF.DEVELOPER_TOOLS, "More upgrade options", "When to start, new buildings, the helpers and resting")
         _add_expanding(ups, helpers)
         yield
@@ -706,6 +711,7 @@ class HomeVillageMixin:
         self.depends("upgrade.heroes", "upgrade.heroes_only")
         self.depends("upgrade.lab", "upgrade.research_only")
         self.depends("upgrade.equipment", "upgrade.equipment_only")
+        self.depends("upgrade.equipment", "upgrade.equipment_skip")
         # (the tab's note on missing pictures: after the walls, below)
 
     def _walls_tab(self, page: Page) -> Pieces:

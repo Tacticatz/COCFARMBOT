@@ -121,10 +121,10 @@ def order(names: list[str], picks: tuple[str, ...] | None) -> list[str]:
 
 
 def upgrade_equipment(game: Game, picks: tuple[str, ...] | None = None, lst: BuildList = HOME,
-                      most: int = MAX_PER_ROUND) -> int:
+                      most: int = MAX_PER_ROUND, skip: tuple[str, ...] | None = None) -> int:
     """With the Build list open: upgrade equipment in the Hero Equipment
-    tab, ``picks`` first to last (None: any, in the list's order), at most
-    ``most``. Returns how many were upgraded."""
+    tab, ``picks`` first to last (None: any, in the list's order), skipping
+    any in ``skip``, at most ``most``. Returns how many were upgraded."""
     if not due(game):
         return 0
     open_tab(game, "equipment", lst)
@@ -132,7 +132,15 @@ def upgrade_equipment(game: Game, picks: tuple[str, ...] | None = None, lst: Bui
         log.info("Upgrades: the Hero Equipment tab didn't open (no Blacksmith yet?)")
         game.equipment_next = game.clock() + NOTHING_FOR
         return 0
+    skipped = set(skip or ())
+    if skipped:
+        log.info("Upgrades: skipping equipment: %s", ", ".join(skip))
     if picks:
+        picks = tuple(p for p in picks if p not in skipped) or None
+        if not picks:
+            log.info("Upgrades: every picked equipment piece is in the blacklist")
+            game.equipment_next = game.clock() + NOTHING_FOR
+            return 0
         log.info("Upgrades: only this equipment, first to last: %s", ", ".join(picks))
     passed: dict[str, float] = getattr(game, "equipment_passed", {})
     game.equipment_passed = passed
@@ -152,7 +160,7 @@ def upgrade_equipment(game: Game, picks: tuple[str, ...] | None = None, lst: Bui
             for name in order(list(here), None):
                 if done >= most:
                     break
-                if name in tried or passed.get(name, 0.0) > game.clock():
+                if name in skipped or name in tried or passed.get(name, 0.0) > game.clock():
                     continue
                 tried.add(name)
                 done += _try(game, name, here[name], lst, passed)

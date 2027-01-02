@@ -197,6 +197,7 @@ FIELDS = [
     Field("upgrade.plans", "plans"),
     Field("upgrade.equipment", "bool"),
     Field("upgrade.equipment_only", "equipment"),
+    Field("upgrade.equipment_skip", "equipment"),
     Field("upgrade.heroes_only", "home_heroes"),
     Field("upgrade.heroes_then_rest", "bool"),
     Field("upgrade.start_gold", "amount"),

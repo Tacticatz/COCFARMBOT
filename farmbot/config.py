@@ -890,6 +890,9 @@ class UpgradeConfig:
     # those equipped first.
     equipment: bool = False
     equipment_only: list[str] = field(default_factory=list)
+    # Equipment blacklist: pieces to skip when upgrading (even if unlocked and
+    # affordable). Empty: skip none.
+    equipment_skip: list[str] = field(default_factory=list)
     # Upgrade only these heroes (first to last); empty: any, the dearest first.
     heroes_only: list[str] = field(default_factory=list)
     heroes_then_rest: bool = False  # the picked heroes first, then the others (off: only those picked)

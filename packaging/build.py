@@ -172,9 +172,9 @@ def main() -> int:
     sys.path.insert(0, str(ROOT / "packaging"))
     import locales
 
-    if not languages_ready(locales.check(), release="--release" in sys.argv[1:]):
-        return 1
     release = "--release" in sys.argv[1:]
+    if not languages_ready(locales.check(), release=release and "--allow-untranslated" not in sys.argv[1:]):
+        return 1
     shutil.rmtree(DIST, ignore_errors=True)
     if release:  # (PyInstaller itself sees what changed since the last build; a release takes no chances)
         shutil.rmtree(ROOT / "build", ignore_errors=True)
