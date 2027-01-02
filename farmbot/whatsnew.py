@@ -18,6 +18,10 @@ from farmbot.update import STATE, _load, _save, parse_version
 KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
+    "1.18.3": [
+        ("Fixed", "Fill, then close now waits for both Home Village and Builder Base storages",
+         "In auto mode, COCFARM keeps farming until both villages' storages are full before closing the game."),
+    ],
     "1.18.2": [
         ("New", "Custom building order & Town Hall cutoff (Home + Builder Base)",
          "Drag Army, Resources and Defenses into any order in both Home Village and Builder Base "

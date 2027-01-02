@@ -444,15 +444,22 @@ class UpgradesMixin:
         return self._close_or_pause_until(at)
 
     def _filled(self) -> bool:
-        """"Fill, then close": whether the home storages are as full as they
-        get, by what ends the farming here (bot.stop_when_full, else gold and
-        elixir): with dark elixir waited for too, the run stopped first. True
-        with that choice off, or the home village not farmed."""
+        """"Fill, then close": whether the storages of every village being
+        farmed (Home Village, and Builder Base in auto/builder mode when not
+        locked or resting) are full before closing the game."""
         cfg, u = self.config, self.config.upgrade
-        if not u.fill_then_pause or u.wake_up or u.pause_when_idle or cfg.bot.mode == "builder":
+        if not u.fill_then_pause or u.wake_up or u.pause_when_idle:
             return True
-        wanted = set(cfg.bot.stop_when_full) - (set() if "dark" not in self.locked() else {"dark"})
-        return (wanted or {"gold", "elixir"}) <= self.full_storages()
+        locked = self.locked()
+        if cfg.bot.mode in ("home", "auto"):
+            wanted = set(cfg.bot.stop_when_full) - (set() if "dark" not in locked else {"dark"})
+            if not (wanted or {"gold", "elixir"}) <= self.full_storages("home"):
+                return False
+        if cfg.bot.mode in ("builder", "auto") and "builder_base" not in locked:
+            if not (cfg.bot.mode == "auto" and (self._no_boat or self._extra_off("builder"))):
+                if not {"gold", "elixir"} <= self.full_storages("builder"):
+                    return False
+        return True
 
     def _close_or_pause_until(self, at: float) -> bool:
         """Every slot the upgrades may use is busy until ``at`` (seconds since 1970): close the
