@@ -18,6 +18,10 @@ from farmbot.update import STATE, _load, _save, parse_version
 KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
+    "1.17.11": [
+        ("New", "Equipment blacklist (Skip this equipment)",
+         "Pick hero equipment pieces to skip when upgrading (upgrade.equipment_skip), even when unlocked and affordable."),
+    ],
     "1.17.10": [
         ("New", "Configurable obstacle check interval",
          "Set how often (1–168 hours, default 24) COCFARM checks for obstacles inside the Remove obstacles card."),

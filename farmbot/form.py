@@ -193,6 +193,7 @@ FIELDS = [
     Field("upgrade.plans", "plans"),
     Field("upgrade.equipment", "bool"),
     Field("upgrade.equipment_only", "equipment"),
+    Field("upgrade.equipment_skip", "equipment"),
     Field("upgrade.start_gold", "amount"),
     Field("upgrade.start_elixir", "amount"),
     Field("upgrade.start_dark", "amount"),

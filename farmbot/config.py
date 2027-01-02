@@ -890,6 +890,9 @@ class UpgradeConfig:
     # those equipped first.
     equipment: bool = False
     equipment_only: list[str] = field(default_factory=list)
+    # Equipment blacklist: pieces to skip when upgrading (even if unlocked and
+    # affordable). Empty: skip none.
+    equipment_skip: list[str] = field(default_factory=list)
     # Buildings not built yet ("New" in the list) are built first, and new
     # walls (free) put down; the Town Hall is upgraded like any building
     # (when it can't be yet, the next upgrade instead).
